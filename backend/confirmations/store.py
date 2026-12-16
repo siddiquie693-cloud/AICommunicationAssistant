@@ -70,7 +70,31 @@ class ConfirmationStore:
                 return None
 
             return record
+    
+    def list_pending(self, *, user):
+        """Return active pending confirmations for an authenticated user."""
 
+        if user is None or not user.is_authenticated:
+            raise ValueError("An authenticated user is required.")
+
+        now = timezone.now()
+
+        with transaction.atomic():
+            PendingConfirmation.objects.filter(
+                user=user,
+                status=PendingConfirmation.Status.PENDING,
+                expires_at__lte=now,
+            ).update(
+                status=PendingConfirmation.Status.EXPIRED,
+                resolved_at=now,
+            )
+
+            return PendingConfirmation.objects.filter(
+                user=user,
+                status=PendingConfirmation.Status.PENDING,
+                expires_at__gt=now,
+            ).order_by("-created_at")
+    
     def resolve(
         self,
         *,

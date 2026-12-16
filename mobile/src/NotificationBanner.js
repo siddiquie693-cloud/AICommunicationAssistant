@@ -1,10 +1,19 @@
+
 import React, { useEffect } from 'react';
+
 import {
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+
+import {
+  COLORS,
+  SPACING,
+  RADIUS,
+  TYPOGRAPHY,
+} from './theme';
 
 const NotificationBanner = ({
   visible,
@@ -38,11 +47,11 @@ const NotificationBanner = ({
     <View
       style={[
         styles.container,
-        type === 'success' &&
-          styles.successContainer,
-        type === 'error' &&
-          styles.errorContainer,
+        type === 'success' && styles.successContainer,
+        type === 'error' && styles.errorContainer,
       ]}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
     >
       <Text style={styles.message}>
         {message}
@@ -52,6 +61,7 @@ const NotificationBanner = ({
         onPress={onDismiss}
         accessibilityRole="button"
         accessibilityLabel="Dismiss notification"
+        hitSlop={8}
       >
         <Text style={styles.dismiss}>
           ×
@@ -66,34 +76,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginHorizontal: 16,
-    marginBottom: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: '#e8eef7',
+    marginHorizontal: SPACING.lg,
+    marginBottom: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.md,
+    backgroundColor: '#E8EEF7',
   },
 
   successContainer: {
-    backgroundColor: '#e8f5e9',
+    backgroundColor: '#E8F5E9',
   },
 
   errorContainer: {
-    backgroundColor: '#ffebee',
+    backgroundColor: '#FDECEC',
   },
 
   message: {
     flex: 1,
-    fontSize: 14,
+    fontSize: TYPOGRAPHY.small,
     lineHeight: 20,
-    color: '#1f2937',
+    color: COLORS.text,
   },
 
   dismiss: {
-    marginLeft: 12,
+    marginLeft: SPACING.md,
     fontSize: 22,
     lineHeight: 22,
-    color: '#374151',
+    color: COLORS.textSecondary,
   },
 });
 

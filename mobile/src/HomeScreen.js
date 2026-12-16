@@ -1116,6 +1116,38 @@ export default function HomeScreen({
         subtitle="Your personal AI assistant"
         onBack={undefined}
       />
+      <Pressable
+        onPress={() => {
+          Alert.alert(
+            'Logout',
+            'Are you sure you want to logout?',
+            [
+              {
+                text: 'Cancel',
+                style: 'cancel',
+              },
+              {
+                text: 'Logout',
+                style: 'destructive',
+                onPress: onLogout,
+              },
+            ]
+          );
+        }}
+        style={{
+          alignSelf: 'flex-end',
+          marginHorizontal: 16,
+          marginTop: 8,
+          paddingVertical: 10,
+          paddingHorizontal: 18,
+          backgroundColor: COLORS.primary,
+          borderRadius: 8,
+        }}
+      >
+        <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>
+          Logout
+        </Text>
+      </Pressable>
 
       {/* PROFILE CARD */}
       <NIRACard style={styles.card}>

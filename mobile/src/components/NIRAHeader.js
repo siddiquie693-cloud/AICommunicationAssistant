@@ -39,14 +39,14 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    fontSize: TYPOGRAPHY.xl,
+    fontSize: TYPOGRAPHY.title,
     fontWeight: '700',
     color: COLORS.text,
   },
 
   subtitle: {
     marginTop: SPACING.xs,
-    fontSize: TYPOGRAPHY.sm,
+    fontSize: TYPOGRAPHY.small,
     color: COLORS.textSecondary,
   },
 });

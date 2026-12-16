@@ -44,11 +44,11 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs,
-    borderRadius: RADIUS.full,
+    borderRadius: RADIUS.pill,
   },
 
   label: {
-    fontSize: TYPOGRAPHY.xs,
+    fontSize: TYPOGRAPHY.caption,
     fontWeight: '600',
   },
 });

@@ -80,3 +80,24 @@ class NIRACore:
         )
 
         return result
+
+    def approve_action(self, *, user, confirmation_id):
+        """
+        Delegate confirmation approval to the NIRA Brain.
+        """
+
+        if not callable(getattr(self.brain, "approve_action", None)):
+            raise NIRACoreValidationError(
+                "brain must provide a callable approve_action() method."
+            )
+
+        try:
+            return self.brain.approve_action(
+                user=user,
+                confirmation_id=confirmation_id,
+            )
+        except Exception:
+            logger.exception(
+                "NIRA Core action approval failed."
+            )
+            raise

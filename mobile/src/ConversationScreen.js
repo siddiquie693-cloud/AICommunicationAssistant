@@ -77,6 +77,8 @@ export default function ConversationScreen({
     );
 
   const [messages, setMessages] = useState([]);
+  const [hasMoreMessages, setHasMoreMessages] = useState(false);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [messageText, setMessageText] =
     useState('');
   const [loading, setLoading] =
@@ -116,6 +118,8 @@ export default function ConversationScreen({
     useState(null);
 
   const flatListRef = useRef(null);
+
+  const currentMessagePageRef = useRef(1);
 
   /*
    * Streaming performance:
@@ -463,22 +467,22 @@ export default function ConversationScreen({
         const data =
           await getMessages(
             token,
-            conversation.id
+            conversation.id,
+            {
+              ordering: '-created_at',
+              page: 1,
+              pageSize: 10,
+            }
           );
 
-        const messageList =
-          data?.results ||
-          data ||
-          [];
+        const messageList = [
+          ...(data?.results || data || []),
+        ].reverse();
 
-        const orderedMessages =
-          Array.isArray(messageList)
-            ? [...messageList].reverse()
-            : [];
+        currentMessagePageRef.current = 1;
+        setMessages(messageList);
+        setHasMoreMessages(Boolean(data?.next));
 
-        setMessages(
-          orderedMessages
-        );
       } catch (err) {
         setError(
           err?.message ||
@@ -490,6 +494,77 @@ export default function ConversationScreen({
       }
     },
     [conversation.id]
+  );
+
+  const loadOlderMessages = useCallback(
+    async () => {
+      if (
+        !hasMoreMessages ||
+        loadingOlderMessages
+      ) {
+        return;
+      }
+
+      try {
+        setLoadingOlderMessages(true);
+
+        const token = await getAccessToken();
+
+        if (!token) {
+          throw new Error(
+            'Authentication token not found.'
+          );
+        }
+
+        const nextPage =
+          currentMessagePageRef.current + 1;
+
+        const data = await getMessages(
+          token,
+          conversation.id,
+          {
+            ordering: '-created_at',
+            page: nextPage,
+            pageSize: 10,
+          }
+        );
+
+        const olderMessages = [
+          ...(data?.results || data || []),
+        ].reverse();
+
+        setMessages((currentMessages) => {
+          const existingIds = new Set(
+            currentMessages.map((message) => message.id)
+          );
+
+          const uniqueOlderMessages =
+            olderMessages.filter(
+              (message) => !existingIds.has(message.id)
+            );
+
+          return [
+            ...uniqueOlderMessages,
+            ...currentMessages,
+          ];
+        });
+
+        currentMessagePageRef.current = nextPage;
+        setHasMoreMessages(Boolean(data?.next));
+      } catch (err) {
+        Alert.alert(
+          'Unable to load older messages',
+          err?.message || 'Please try again.'
+        );
+      } finally {
+        setLoadingOlderMessages(false);
+      }
+    },
+    [
+      conversation.id,
+      hasMoreMessages,
+      loadingOlderMessages,
+    ]
   );
 
   useEffect(() => {
@@ -844,24 +919,24 @@ export default function ConversationScreen({
         const latestMessages =
           await getMessages(
             token,
-            conversation.id
+            conversation.id,
+            {
+              ordering: '-created_at',
+              page: 1,
+              pageSize: 10,
+            }
           );
 
-        const serverMessages =
-          latestMessages?.results ||
-          latestMessages ||
-          [];
+        const serverMessages = [
+          ...(latestMessages?.results ||
+            latestMessages ||
+            []),
+        ].reverse();
 
-        const orderedMessages =
-          Array.isArray(
-            serverMessages
-          )
-            ? [...serverMessages].reverse()
-            : [];
+        setMessages(serverMessages);
 
-        setMessages(
-          orderedMessages
-        );
+        currentMessagePageRef.current = 1;
+        setHasMoreMessages(Boolean(latestMessages?.next));
 
         scrollToBottom();
       } catch (err) {
@@ -1216,6 +1291,26 @@ export default function ConversationScreen({
       <FlatList
         ref={flatListRef}
         data={messages}
+        ListHeaderComponent={
+          hasMoreMessages ? (
+            <Pressable
+              onPress={loadOlderMessages}
+              disabled={loadingOlderMessages}
+              style={{
+                padding: 12,
+                alignItems: 'center',
+              }}
+            >
+              {loadingOlderMessages ? (
+                <ActivityIndicator size="small" />
+              ) : (
+                <Text style={{ color: COLORS.primary }}>
+                  Load older messages
+                </Text>
+              )}
+            </Pressable>
+          ) : null
+        }
         keyExtractor={(
           item,
           index

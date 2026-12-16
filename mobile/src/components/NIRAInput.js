@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
   },
 
   label: {
-    fontSize: TYPOGRAPHY.sm,
+    fontSize: TYPOGRAPHY.small,
     color: COLORS.text,
     marginBottom: SPACING.sm,
     fontWeight: '600',
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.md,
-    fontSize: TYPOGRAPHY.md,
+    fontSize: TYPOGRAPHY.body,
     color: COLORS.text,
   },
 
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
 
   error: {
     color: COLORS.danger,
-    fontSize: TYPOGRAPHY.xs,
+    fontSize: TYPOGRAPHY.caption,
     marginTop: SPACING.xs,
   },
 });

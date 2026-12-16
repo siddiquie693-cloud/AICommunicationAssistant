@@ -22,15 +22,17 @@ export default function NIRAScreen({
   keyboardDismissMode,
   refreshControl,
 }) {
+  const combinedContentStyle = [
+    styles.content,
+    contentStyle,
+    contentContainerStyle,
+  ];
+
   if (scrollable) {
     return (
       <ScrollView
         style={[styles.screen, style]}
-        contentContainerStyle={[
-          styles.content,
-          contentStyle,
-          contentContainerStyle,
-        ]}
+        contentContainerStyle={combinedContentStyle}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}
         keyboardDismissMode={keyboardDismissMode}
         refreshControl={refreshControl}
@@ -41,7 +43,7 @@ export default function NIRAScreen({
   }
 
   return (
-    <View style={[styles.screen, styles.content, style]}>
+    <View style={[styles.screen, combinedContentStyle, style]}>
       {children}
     </View>
   );
@@ -52,6 +54,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
+
   content: {
     padding: SPACING.lg,
   },

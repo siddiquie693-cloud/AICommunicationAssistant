@@ -1,3 +1,4 @@
+
 import { StatusBar } from 'expo-status-bar';
 
 import {
@@ -13,6 +14,14 @@ import {
   useEffect,
   useState,
 } from 'react';
+
+import {
+  NavigationContainer,
+} from '@react-navigation/native';
+
+import {
+  createNativeStackNavigator,
+} from '@react-navigation/native-stack';
 
 import {
   COLORS,
@@ -42,63 +51,45 @@ import {
 
 import NetworkStatusBanner from './src/NetworkStatusBanner';
 
+const Stack = createNativeStackNavigator();
+
 export default function App() {
-  const [username, setUsername] =
-    useState('');
-
-  const [password, setPassword] =
-    useState('');
-
-  const [loading, setLoading] =
-    useState(false);
-
-  const [isAuthenticated, setIsAuthenticated] =
-    useState(false);
-  
-  const [activeScreen, setActiveScreen] = useState('home');  
-
-  const [isOffline, setIsOffline] =
-    useState(false);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
 
   useEffect(() => {
     let mounted = true;
 
-    const checkAuthentication =
-      async () => {
-        try {
-          const authenticated =
-            await hasAccessToken();
+    const checkAuthentication = async () => {
+      try {
+        const authenticated = await hasAccessToken();
 
-          if (
-            mounted &&
-            authenticated
-          ) {
-            setIsAuthenticated(true);
-          }
-        } catch (error) {
-          if (mounted) {
-            setIsAuthenticated(false);
-          }
+        if (mounted && authenticated) {
+          setIsAuthenticated(true);
         }
-      };
+      } catch (error) {
+        if (mounted) {
+          setIsAuthenticated(false);
+        }
+      }
+    };
 
     checkAuthentication();
 
-    const unsubscribe =
-      subscribeToNetworkState(
-        (state) => {
-          if (!mounted) {
-            return;
-          }
+    const unsubscribe = subscribeToNetworkState((state) => {
+      if (!mounted) {
+        return;
+      }
 
-          const offline =
-            !state.isConnected ||
-            state.isInternetReachable ===
-              false;
+      const offline =
+        !state.isConnected ||
+        state.isInternetReachable === false;
 
-          setIsOffline(offline);
-        }
-      );
+      setIsOffline(offline);
+    });
 
     setSessionExpiredHandler(() => {
       if (!mounted) {
@@ -115,9 +106,7 @@ export default function App() {
 
     return () => {
       mounted = false;
-
       unsubscribe();
-
       setSessionExpiredHandler(null);
     };
   }, []);
@@ -128,7 +117,6 @@ export default function App() {
         'Login required',
         'Please enter your username and password.'
       );
-
       return;
     }
 
@@ -137,7 +125,6 @@ export default function App() {
         'No internet connection',
         'Please check your network connection and try again.'
       );
-
       return;
     }
 
@@ -179,22 +166,41 @@ export default function App() {
         />
 
         <View style={styles.homeContainer}>
-          {activeScreen === 'nira-profile' ? (
-            <NIRAPersonalProfileScreen
-              onBack={() => 
-                setActiveScreen('home')
-              }
-            />
-          ) : (
-            <HomeScreen
-              onLogout={() =>
-                setIsAuthenticated(false)
-              }
-              onOpenNIRAPersonalProfile={() =>
-                setActiveScreen('nira-profile')
-              }
-            />
-          )}
+          <NavigationContainer>
+            <Stack.Navigator
+              initialRouteName="Home"
+              screenOptions={{
+                headerShown: false,
+              }}
+            >
+              <Stack.Screen name="Home">
+                {(props) => (
+                  <HomeScreen
+                    {...props}
+                    onLogout={() => {
+                      setIsAuthenticated(false);
+                    }}
+                    onOpenNIRAPersonalProfile={() => {
+                      props.navigation.navigate(
+                        'NIRAPersonalProfile'
+                      );
+                    }}
+                  />
+                )}
+              </Stack.Screen>
+
+              <Stack.Screen name="NIRAPersonalProfile">
+                {(props) => (
+                  <NIRAPersonalProfileScreen
+                    {...props}
+                    onBack={() => {
+                      props.navigation.goBack();
+                    }}
+                  />
+                )}
+              </Stack.Screen>
+            </Stack.Navigator>
+          </NavigationContainer>
         </View>
       </View>
     );
@@ -255,21 +261,16 @@ export default function App() {
               styles.buttonDisabled,
           ]}
           onPress={handleLogin}
-          disabled={
-            loading || isOffline
-          }
+          disabled={loading || isOffline}
           accessibilityRole="button"
           accessibilityLabel="Sign in"
           accessibilityState={{
-            disabled:
-              loading || isOffline,
+            disabled: loading || isOffline,
             busy: loading,
           }}
         >
           <Text style={styles.buttonText}>
-            {loading
-              ? 'Signing in...'
-              : 'Sign In'}
+            {loading ? 'Signing in...' : 'Sign In'}
           </Text>
         </Pressable>
       </View>
@@ -356,4 +357,3 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
-

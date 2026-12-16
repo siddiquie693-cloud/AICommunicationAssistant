@@ -23,6 +23,7 @@ export default function NIRALoader({
       <ActivityIndicator
         size={size}
         color={COLORS.primary}
+        accessibilityLabel={message || 'Loading'}
       />
 
       {message ? (
@@ -43,7 +44,7 @@ const styles = StyleSheet.create({
 
   message: {
     marginTop: SPACING.md,
-    fontSize: TYPOGRAPHY.sm,
+    fontSize: TYPOGRAPHY.small,
     color: COLORS.textSecondary,
     textAlign: 'center',
   },

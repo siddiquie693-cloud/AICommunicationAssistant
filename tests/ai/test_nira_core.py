@@ -384,4 +384,35 @@ class NIRACoreTests(SimpleTestCase):
             RuntimeError,
             "Intent detection failed.",
         ):
-            core.process(request)               
+            core.process(request) 
+
+    def test_nira_core_delegates_approval_to_brain(self):
+        brain = Mock()
+        expected_result = Mock()
+        brain.approve_action.return_value = expected_result
+
+        core = NIRACore(brain)
+        user = Mock(is_authenticated=True)
+
+        result = core.approve_action(
+            user=user,
+            confirmation_id="test-confirmation",
+        )
+
+        self.assertIs(result, expected_result)
+        brain.approve_action.assert_called_once_with(
+            user=user,
+            confirmation_id="test-confirmation",
+        )
+
+    def test_nira_core_rejects_brain_without_approve_action(self):
+        brain = Mock()
+        brain.approve_action = None
+
+        core = NIRACore(brain)
+
+        with self.assertRaises(NIRACoreValidationError):
+            core.approve_action(
+                user=Mock(is_authenticated=True),
+                confirmation_id="test-confirmation",
+            )                      

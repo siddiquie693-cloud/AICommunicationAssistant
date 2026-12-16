@@ -8,15 +8,40 @@ import { getAccessToken } from './storage';
 
 export async function getMessages(
   token,
-  conversationId
+  conversationId,
+  options = {}
 ) {
+  const {
+    ordering,
+    page,
+    pageSize,
+  } = options;
+
+  const params = [];
+
+  if (ordering) {
+    params.push(`ordering=${encodeURIComponent(ordering)}`);
+  }
+
+  if (page) {
+    params.push(`page=${encodeURIComponent(page)}`);
+  }
+
+  if (pageSize) {
+     params.push(`page_size=${encodeURIComponent(pageSize)}`);
+  }
+
+  const query = params.length
+    ? `?${params.join('&')}`
+    : '';
+  
   return apiRequest(
-    `/api/conversations/${conversationId}/messages/`,
+    `/api/conversations/${conversationId}/messages/${query}`,
     {
       method: 'GET',
       token,
     }
-  );
+  );  
 }
 
 export async function createMessage(

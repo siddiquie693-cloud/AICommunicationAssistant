@@ -1,3 +1,4 @@
+
 import React from 'react';
 
 import {
@@ -5,6 +6,13 @@ import {
   Text,
   View,
 } from 'react-native';
+
+import {
+  COLORS,
+  SPACING,
+  RADIUS,
+  TYPOGRAPHY,
+} from './theme';
 
 const NetworkStatusBanner = ({
   isOffline,
@@ -34,28 +42,28 @@ const NetworkStatusBanner = ({
 
 const styles = StyleSheet.create({
   container: {
-    marginHorizontal: 16,
-    marginTop: 12,
-    marginBottom: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: '#ffebee',
+    marginHorizontal: SPACING.lg,
+    marginTop: SPACING.md,
+    marginBottom: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.md,
+    backgroundColor: '#FDECEC',
     borderWidth: 1,
-    borderColor: '#f0c8c8',
+    borderColor: '#F0C8C8',
   },
 
   title: {
-    fontSize: 14,
+    fontSize: TYPOGRAPHY.small,
     fontWeight: '700',
-    color: '#b71c1c',
-    marginBottom: 4,
+    color: COLORS.error,
+    marginBottom: SPACING.xs,
   },
 
   message: {
-    fontSize: 13,
+    fontSize: TYPOGRAPHY.caption,
     lineHeight: 18,
-    color: '#7f1d1d',
+    color: '#7F1D1D',
   },
 });
 
