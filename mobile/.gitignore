@@ -38,4 +38,16 @@ yarn-error.*
 
 # generated native folders
 /ios
-/android
+
+# Android generated files
+/android/.gradle/
+/android/local.properties
+/android/**/build/
+/android/.idea/
+/android/.kotlin/
+/android/.cxx/
+/android/.externalNativeBuild/
+
+# Android release signing credentials
+*.keystore
+/android/keystore.properties

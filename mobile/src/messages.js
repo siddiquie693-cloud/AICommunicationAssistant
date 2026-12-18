@@ -34,14 +34,14 @@ export async function getMessages(
   const query = params.length
     ? `?${params.join('&')}`
     : '';
-  
+
   return apiRequest(
     `/api/conversations/${conversationId}/messages/${query}`,
     {
       method: 'GET',
       token,
     }
-  );  
+  );
 }
 
 export async function createMessage(
@@ -100,20 +100,41 @@ async function performStreamRequest(
   content,
   preferredLanguage
 ) {
-  return fetch(
-    `${API_BASE_URL}/api/conversations/${conversationId}/messages/stream/`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify({
-        content,
-        preferred_language: preferredLanguage,
-      }),
+  try {
+    return await fetch(
+      `${API_BASE_URL}/api/conversations/${conversationId}/messages/stream/`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          content,
+          preferred_language: preferredLanguage,
+        }),
+      }
+    );
+  } catch (error) {
+    const message =
+      error.message?.toLowerCase() || '';
+    if (
+      error.name === 'TypeError' ||
+      message.includes('network request failed') ||
+      message.include('failed to fetch') ||
+      message.includes('network error')
+    ) {
+      const networkError = new Error(
+        'No internet connection. Please check your network and try again.'
+      );
+
+      networkError.code = 'NETWORK_ERROR';
+
+      throw networkError;
     }
-  );
+
+    throw error;
+  }
 }
 
 async function getStreamErrorMessage(

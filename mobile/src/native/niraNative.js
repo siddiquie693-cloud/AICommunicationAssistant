@@ -1,0 +1,15 @@
+import { NativeModules, Platform } from 'react-native';
+
+const { NiraNative } = NativeModules;
+
+export async function getNiraNativeInfo() {
+  if (Platform.OS !== 'android') {
+    throw new Error('NIRA native bridge is available only on Android.');
+  }
+
+  if (!NiraNative || typeof NiraNative.getNativeInfo !== 'function') {
+    throw new Error('NIRA native bridge is not available. Rebuild the Android app.');
+  }
+
+  return NiraNative.getNativeInfo();
+}

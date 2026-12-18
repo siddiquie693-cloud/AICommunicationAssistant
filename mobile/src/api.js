@@ -26,9 +26,13 @@ function isAuthenticationEndpoint(
 }
 
 function createNetworkError() {
-  return new Error(
+  const error = new Error(
     'No internet connection. Please check your network and try again.'
   );
+
+  error.code = 'NETWORK_ERROR';
+
+  return error;
 }
 
 function isNetworkError(error) {
@@ -36,7 +40,10 @@ function isNetworkError(error) {
     return false;
   }
 
-  if (error.name === 'TypeError') {
+  if (
+    error.code === 'NETWORK_ERROR' ||
+    error.name === 'TypeError'
+  ) {
     return true;
   }
 
@@ -44,6 +51,7 @@ function isNetworkError(error) {
     error.message?.toLowerCase() || '';
 
   return (
+    message.includes('no internet connection') ||
     message.includes('network request failed') ||
     message.includes('network error') ||
     message.includes('failed to fetch') ||
@@ -136,10 +144,13 @@ async function refreshAccessTokenOnce() {
         await parseResponse(response);
 
       if (!response.ok) {
-        throw new Error(
+        const error = new Error(
           data?.detail ||
           'Unable to refresh access token.'
         );
+
+        error.status = response.status;
+        throw error;
       }
 
       if (!data?.access) {
@@ -159,7 +170,14 @@ async function refreshAccessTokenOnce() {
 
       return data.access;
     } catch (error) {
-      await clearTokens();
+      const temporaryFailure =
+        isNetworkError(error) ||
+        error.status >= 500 ||
+        error.status === 429;
+
+      if (!temporaryFailure) {
+        await clearTokens();
+      }
 
       throw error;
     } finally {
@@ -174,6 +192,15 @@ export async function refreshAccessToken() {
   try {
     return await refreshAccessTokenOnce();
   } catch (error) {
+    const temporaryFailure =
+      isNetworkError(error) ||
+      error.status >= 500 ||
+      error.status === 429;
+
+    if (temporaryFailure) {
+      throw error;
+    }
+
     await clearTokens();
 
     notifySessionExpired();
@@ -257,8 +284,13 @@ export async function apiRequest(
           }
         );
     } catch (error) {
-      if (isNetworkError(error)) {
-        throw createNetworkError();
+      const temporaryFailure =
+        isNetworkError(error) ||
+        error.status >= 500 ||
+        error.status === 429;
+
+      if (temporaryFailure) {
+        throw error;
       }
 
       await clearTokens();
@@ -279,11 +311,16 @@ export async function apiRequest(
     await parseResponse(response);
 
   if (!response.ok) {
-    throw new Error(
+    const error = new Error(
       data?.error?.message ||
       data?.detail ||
       'API request failed.'
     );
+
+    error.status = response.status;
+    error.data = data;
+
+    throw error;
   }
 
   return data;

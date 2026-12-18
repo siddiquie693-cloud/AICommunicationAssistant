@@ -18,17 +18,26 @@ export async function saveTokens(
     );
   }
 
-  await SecureStore.setItemAsync(
-    ACCESS_TOKEN_KEY,
-    accessToken,
-    SECURE_STORE_OPTIONS
-  );
+  try {
+    await SecureStore.setItemAsync(
+      ACCESS_TOKEN_KEY,
+      accessToken,
+      SECURE_STORE_OPTIONS
+    );
 
-  await SecureStore.setItemAsync(
-    REFRESH_TOKEN_KEY,
-    refreshToken,
-    SECURE_STORE_OPTIONS
-  );
+    await SecureStore.setItemAsync(
+      REFRESH_TOKEN_KEY,
+      refreshToken,
+      SECURE_STORE_OPTIONS
+    );
+  } catch (error) {
+    await Promise.allSettled([
+      SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY),
+      SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY),
+    ]);
+
+    throw error;
+  }
 }
 
 export async function getAccessToken() {

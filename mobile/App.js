@@ -30,15 +30,19 @@ import {
   TYPOGRAPHY,
 } from './src/theme';
 
-import { login } from './src/auth';
+import {
+  login,
+  getCurrentUser,
+} from './src/auth';
 
 import HomeScreen from './src/HomeScreen';
 
 import NIRAPersonalProfileScreen from './src/NIRAPersonalProfileScreen';
 
 import {
-  hasAccessToken,
+  getAccessToken,
   saveTokens,
+  clearTokens,
 } from './src/storage';
 
 import {
@@ -58,6 +62,7 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(true);
   const [isOffline, setIsOffline] = useState(false);
 
   useEffect(() => {
@@ -65,14 +70,27 @@ export default function App() {
 
     const checkAuthentication = async () => {
       try {
-        const authenticated = await hasAccessToken();
+        const token = await getAccessToken();
 
-        if (mounted && authenticated) {
+        if (!token) {
+          if (mounted) {
+            setIsAuthenticated(false);
+          }
+          return;
+        }
+
+        await getCurrentUser(token);
+
+        if (mounted) {
           setIsAuthenticated(true);
         }
       } catch (error) {
         if (mounted) {
           setIsAuthenticated(false);
+        }
+      } finally {
+        if (mounted) {
+          setIsInitializing(false);
         }
       }
     };
@@ -120,26 +138,29 @@ export default function App() {
       return;
     }
 
-    if (isOffline) {
-      Alert.alert(
-        'No internet connection',
-        'Please check your network connection and try again.'
-      );
-      return;
-    }
-
     try {
       setLoading(true);
+
+      console.log('[LOGIN] Step 1: Sending login request');
 
       const data = await login(
         username.trim(),
         password
       );
 
+      console.log('[LOGIN] Step 2: Login response received', {
+        hasAccess: Boolean(data?.access),
+        hasRefresh: Boolean(data?.refresh),
+      });
+
+      console.log('[LOGIN] Step 3: Saving tokens');
+
       await saveTokens(
         data.access,
         data.refresh
       );
+
+      console.log('[LOGIN] Step 4: Tokens saved');
 
       Alert.alert(
         'Login successful',
@@ -148,15 +169,48 @@ export default function App() {
 
       setIsAuthenticated(true);
     } catch (error) {
+      console.log('[LOGIN Error DETAILS]', error?.message || String(error));
       Alert.alert(
         'Login failed',
-        error.message ||
+        error?.message ||
           'Unable to sign in. Please try again.'
       );
     } finally {
       setLoading(false);
     }
   };
+
+  if (isInitializing) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          justifyContent: 'center',
+          alignItems: 'center',
+          backgroundColor: COLORS.background,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 18,
+            color: COLORS.primary,
+            fontWeight: '600',
+          }}
+        >
+          NIRA AI
+        </Text>
+
+        <Text
+          style={{
+            marginTop: 10,
+            color: COLORS.textSecondary,
+          }}
+        >
+          Checking your session...
+        </Text>
+      </View>
+    );
+  }
 
   if (isAuthenticated) {
     return (
@@ -177,8 +231,17 @@ export default function App() {
                 {(props) => (
                   <HomeScreen
                     {...props}
-                    onLogout={() => {
-                      setIsAuthenticated(false);
+                    onLogout={async () => {
+                      try {
+                        await clearTokens();
+                        setIsAuthenticated(false);
+                      } catch (error) {
+                        Alert.alert(
+                          'Logout failed',
+                          'Unable to clear your session. Please try again.'
+
+                        );
+                      }
                     }}
                     onOpenNIRAPersonalProfile={() => {
                       props.navigation.navigate(
