@@ -37,3 +37,27 @@ export async function openNiraApp(packageName, actionId) {
 
   return NiraNative.openApp(packageName, actionId);
 }
+
+export async function openNiraUrl(url, actionId) {
+  if (Platform.OS !== 'android') {
+    throw new Error('URL handling is available only on Android.');
+  }
+
+  if (!NiraNative || typeof NiraNative.openUrl !== 'function') {
+    throw new Error('NIRA URL handler is unavailable. Rebuild the Android app.');
+  }
+
+  return NiraNative.openUrl(url, actionId);
+}
+
+export async function searchNiraWeb(query, actionId) {
+  if (Platform.OS !== 'android') {
+    throw new Error('Web search is available only on Android.');
+  }
+
+  if (!NiraNative || typeof NiraNative.webSearch !== 'function') {
+    throw new Error('NIRA web search is unavailable. Rebuild the Android app.');
+  }
+
+  return NiraNative.webSearch(query, actionId);
+}

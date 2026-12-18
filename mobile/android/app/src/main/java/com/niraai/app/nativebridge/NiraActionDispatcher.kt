@@ -2,6 +2,7 @@ package com.niraai.app.nativebridge
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 
 /**
  * Central entry point for NIRA Android action execution.
@@ -31,11 +32,10 @@ class NiraActionDispatcher(
 
     fun openApp(packageName: String, actionId: String): NiraActionResult {
         if (packageName.isBlank()) {
-            return NiraActionResult(
-                actionId = actionId,
-                actionType = NiraActionTypes.OPEN_APP,
-                status = NiraActionStatus.FAILED,
-                message = "Application package name is required."
+            return failure(
+                actionId,
+                NiraActionTypes.OPEN_APP,
+                "Application package name is required."
             )
         }
 
@@ -63,12 +63,104 @@ class NiraActionDispatcher(
                 data = mapOf("packageName" to packageName)
             )
         } catch (error: Exception) {
-            NiraActionResult(
-                actionId = actionId,
-                actionType = NiraActionTypes.OPEN_APP,
-                status = NiraActionStatus.FAILED,
-                message = error.message ?: "Unable to launch application."
+            failure(
+                actionId,
+                NiraActionTypes.OPEN_APP,
+                error.message ?: "Unable to launch application."
             )
         }
+    }
+
+    fun openUrl(url: String, actionId: String): NiraActionResult {
+        val uri = try {
+            Uri.parse(url.trim())
+        } catch (error: Exception) {
+            null
+        }
+
+        if (
+            uri == null ||
+            uri.scheme?.lowercase() !in listOf("http", "https") ||
+            uri.host.isNullOrBlank()
+        ) {
+            return failure(
+                actionId,
+                NiraActionTypes.OPEN_URL,
+                "A valid HTTP or HTTPS URL is required."
+            )
+        }
+
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+
+            context.startActivity(intent)
+
+            NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.OPEN_URL,
+                status = NiraActionStatus.SUCCESS,
+                message = "URL opening requested.",
+                data = mapOf("url" to uri.toString())
+            )
+        } catch (error: Exception) {
+            failure(
+                actionId,
+                NiraActionTypes.OPEN_URL,
+                error.message ?: "Unable to open URL."
+            )
+        }
+    }
+
+    fun webSearch(query: String, actionId: String): NiraActionResult {
+        if (query.isBlank()) {
+            return failure(
+                actionId,
+                NiraActionTypes.WEB_SEARCH,
+                "Search query is required."
+            )
+        }
+
+        val searchUrl = Uri.parse(
+            "https://www.google.com/search"
+        ).buildUpon()
+            .appendQueryParameter("q", query.trim())
+            .build()
+
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, searchUrl).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+
+            context.startActivity(intent)
+
+            NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.WEB_SEARCH,
+                status = NiraActionStatus.SUCCESS,
+                message = "Web search opening requested.",
+                data = mapOf("query" to query.trim())
+            )
+        } catch (error: Exception) {
+            failure(
+                actionId,
+                NiraActionTypes.WEB_SEARCH,
+                error.message ?: "Unable to perform web search."
+            )
+        }
+    }
+
+    private fun failure(
+        actionId: String,
+        actionType: String,
+        message: String
+    ): NiraActionResult {
+        return NiraActionResult(
+            actionId = actionId,
+            actionType = actionType,
+            status = NiraActionStatus.FAILED,
+            message = message
+        )
     }
 }
