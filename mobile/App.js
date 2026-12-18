@@ -127,8 +127,7 @@ export default function App() {
       unsubscribe();
       setSessionExpiredHandler(null);
     };
-  }, []);
-
+  },[]);
   const handleLogin = async () => {
     if (!username.trim() || !password) {
       Alert.alert(

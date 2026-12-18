@@ -6,9 +6,27 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.WritableArray
 
 class NiraNativeModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
     override fun getName(): String = "NiraNative"
+
+    @ReactMethod
+    fun getSupportedActions(promise: Promise) {
+        try {
+            val actions: WritableArray = Arguments.createArray()
+
+            NiraActionDispatcher(reactApplicationContext)
+                .getSupportedActions()
+                .forEach { action ->
+                    actions.pushString(action)
+                }
+
+            promise.resolve(actions)
+        } catch (error: Exception) {
+            promise.reject("NIRA_ACTION_REGISTRY_ERROR", error)
+        }
+    }
 
     @ReactMethod
     fun getNativeInfo(promise: Promise) {

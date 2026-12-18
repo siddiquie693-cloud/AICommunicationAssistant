@@ -13,3 +13,15 @@ export async function getNiraNativeInfo() {
 
   return NiraNative.getNativeInfo();
 }
+
+export async function getNiraSupportedActions() {
+  if (Platform.OS !== 'android') {
+    throw new Error('NIRA native bridge is available only on Android.');
+  }
+
+  if (!NiraNative || typeof NiraNative.getSupportedActions !== 'function') {
+    throw new Error('NIRA action registry is not available. Rebuild the Android app.');
+  }
+
+  return NiraNative.getSupportedActions();
+}
