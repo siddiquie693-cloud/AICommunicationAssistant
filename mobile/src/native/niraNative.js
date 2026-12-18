@@ -25,3 +25,15 @@ export async function getNiraSupportedActions() {
 
   return NiraNative.getSupportedActions();
 }
+
+export async function openNiraApp(packageName, actionId) {
+  if (Platform.OS !== 'android') {
+    throw new Error('Application launching is available only on Android.');
+  }
+
+  if (!NiraNative || typeof NiraNative.openApp !== 'function') {
+    throw new Error('NIRA application launcher is unavailable. Rebuild the Android app.');
+  }
+
+  return NiraNative.openApp(packageName, actionId);
+}
