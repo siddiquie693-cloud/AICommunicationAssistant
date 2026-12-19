@@ -181,3 +181,15 @@ export async function createNiraReminder(
     actionId
   );
 }
+
+export async function controlNiraMedia(command, actionId) {
+  if (Platform.OS !== 'android') {
+    throw new Error('Media controls are available only on Android.');
+  }
+
+  if (!NiraNative || typeof NiraNative.controlMedia !== 'function') {
+    throw new Error('NIRA media controls are unavailable. Rebuild the Android app.');
+  }
+
+  return NiraNative.controlMedia(command, actionId);
+}

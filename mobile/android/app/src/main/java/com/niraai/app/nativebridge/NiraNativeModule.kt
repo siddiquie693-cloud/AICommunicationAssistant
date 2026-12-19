@@ -297,4 +297,29 @@ class NiraNativeModule(reactContext: ReactApplicationContext) : ReactContextBase
             promise.reject("NIRA_NAVIGATION_ERROR", error)
         }
     }
+
+    @ReactMethod
+    fun controlMedia(command: String, actionId: String, promise: Promise) {
+        try {
+            val result = NiraActionDispatcher(reactApplicationContext)
+                .controlMedia(command, actionId)
+
+            val response = Arguments.createMap().apply {
+                putString("actionId", result.actionId)
+                putString("actionType", result.actionType)
+                putString("status", result.status)
+                putString("message", result.message)
+
+                val dataMap = Arguments.createMap()
+                result.data.forEach { (key, value) ->
+                    dataMap.putString(key, value)
+                }
+                putMap("data", dataMap)
+            }
+
+            promise.resolve(response)
+        } catch (error: Exception) {
+            promise.reject("NIRA_MEDIA_CONTROL_ERROR", error)
+        }
+    }
 }

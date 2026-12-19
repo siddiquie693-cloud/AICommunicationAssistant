@@ -6,6 +6,8 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.provider.AlarmClock
 import android.provider.CalendarContract
+import android.media.AudioManager
+import android.view.KeyEvent
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -463,6 +465,54 @@ class NiraActionDispatcher(
                     NiraActionTypes.GET_CURRENT_LOCATION,
                     error.message ?: "Unable to retrieve current location."
                 )
+            )
+        }
+    }
+
+    fun controlMedia(command: String, actionId: String): NiraActionResult {
+        val keyCode = when (command.trim().uppercase()) {
+            "PLAY_PAUSE" -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+            "PLAY" -> KeyEvent.KEYCODE_MEDIA_PLAY
+            "PAUSE" -> KeyEvent.KEYCODE_MEDIA_PAUSE
+            "NEXT" -> KeyEvent.KEYCODE_MEDIA_NEXT
+            "PREVIOUS" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            else -> {
+                return failure(
+                    actionId,
+                    NiraActionTypes.PLAY_MEDIA,
+                    "Unsupported media command."
+                )
+            }
+        }
+
+        return try {
+            val audioManager =
+                context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+            val downEvent = KeyEvent(
+                KeyEvent.ACTION_DOWN,
+                keyCode
+            )
+            val upEvent = KeyEvent(
+                KeyEvent.ACTION_UP,
+                keyCode
+            )
+
+            audioManager.dispatchMediaKeyEvent(downEvent)
+            audioManager.dispatchMediaKeyEvent(upEvent)
+
+            NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.PLAY_MEDIA,
+                status = NiraActionStatus.SUCCESS,
+                message = "Media command dispatched.",
+                data = mapOf("command" to command.trim().uppercase())
+            )
+        } catch (error: Exception) {
+            failure(
+                actionId,
+                NiraActionTypes.PLAY_MEDIA,
+                error.message ?: "Unable to control media playback."
             )
         }
     }

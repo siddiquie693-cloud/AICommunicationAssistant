@@ -60,6 +60,7 @@ import {
   setNiraAlarm,
   setNiraTimer,
   createNiraReminder,
+  controlNiraMedia,
 } from './native/niraNative';
 
 export default function HomeScreen({ 
@@ -1133,6 +1134,23 @@ export default function HomeScreen({
     }
   };
 
+  const handleMediaCommand = async (command) => {
+    try {
+      const result = await controlNiraMedia(
+        command,
+        `media-${Date.now()}`
+      );
+
+      if (result.status !== 'SUCCESS') {
+        Alert.alert('Media control', result.message);
+      } else {
+        Alert.alert('NIRA Media', `${command} command sent.`);
+      }
+    } catch (error) {
+      Alert.alert('Media error', error.message);
+    }
+  };
+
   const handlePlanNavigation = async () => {
     const destination = navigationDestination.trim();
 
@@ -1831,9 +1849,7 @@ export default function HomeScreen({
 
       {/* NIRA CAMERA */}
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>
-          NIRA Camera
-        </Text>
+        <Text style={styles.cardTitle}>NIRA Camera</Text>
 
         <Text style={styles.communicationDescription}>
           Open your Android camera directly through NIRA.
@@ -1843,6 +1859,33 @@ export default function HomeScreen({
           title="Open Camera"
           onPress={handleOpenCamera}
           accessibilityHint="Opens the Android camera application"
+          style={styles.createButton}
+        />
+      </View>
+
+      {/* NIRA MEDIA CONTROLS */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>NIRA Media</Text>
+
+        <Text style={styles.communicationDescription}>
+          Control music playback on supported media applications.
+        </Text>
+
+        <NIRAButton
+          title="Play / Pause"
+          onPress={() => handleMediaCommand('PLAY_PAUSE')}
+          style={styles.createButton}
+        />
+
+        <NIRAButton
+          title="Previous Track"
+          onPress={() => handleMediaCommand('PREVIOUS')}
+          style={styles.createButton}
+        />
+
+        <NIRAButton
+          title="Next Track"
+          onPress={() => handleMediaCommand('NEXT')}
           style={styles.createButton}
         />
       </View>
