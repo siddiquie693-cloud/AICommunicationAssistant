@@ -1,4 +1,8 @@
-import { NativeModules, Platform } from 'react-native';
+import {
+  NativeModules,
+  Platform,
+  PermissionsAndroid,
+} from 'react-native';
 
 const { NiraNative } = NativeModules;
 
@@ -60,4 +64,60 @@ export async function searchNiraWeb(query, actionId) {
   }
 
   return NiraNative.webSearch(query, actionId);
+}
+export async function getNiraCurrentLocation(actionId) {
+  if (Platform.OS !== 'android') {
+    throw new Error('Location retrieval is available only on Android.');
+  }
+
+  if (!NiraNative || typeof NiraNative.getCurrentLocation !== 'function') {
+    throw new Error('NIRA location service is unavailable. Rebuild the Android app.');
+  }
+
+  const permission = await PermissionsAndroid.requestMultiple([
+    PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+    PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
+  ]);
+
+  const granted =
+    permission[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] ===
+      PermissionsAndroid.RESULTS.GRANTED ||
+    permission[PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION] ===
+      PermissionsAndroid.RESULTS.GRANTED;
+
+  if (!granted) {
+    return {
+      actionId,
+      actionType: 'GET_CURRENT_LOCATION',
+      status: 'REQUIRES_PERMISSION',
+      message: 'Location permission was not granted.',
+      data: {},
+    };
+  }
+
+  return NiraNative.getCurrentLocation(actionId);
+}
+export async function startNiraNavigation(
+  latitude,
+  longitude,
+  actionId
+) {
+  if (Platform.OS !== 'android') {
+    throw new Error('Navigation is available only on Android.');
+  }
+
+  if (
+    !NiraNative ||
+    typeof NiraNative.startNavigation !== 'function'
+  ) {
+    throw new Error(
+      'NIRA navigation is unavailable. Rebuild the Android app.'
+    );
+  }
+
+  return NiraNative.startNavigation(
+    latitude,
+    longitude,
+    actionId
+  );
 }

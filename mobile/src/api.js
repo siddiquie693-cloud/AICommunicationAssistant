@@ -325,3 +325,13 @@ export async function apiRequest(
 
   return data;
 }
+
+export async function planNiraRoute(origin, destination) {
+  return apiRequest('/api/navigation/plan/', {
+    method: 'POST',
+    body: {
+      origin,
+      destination,
+    },
+  });
+}

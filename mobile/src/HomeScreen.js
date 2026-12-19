@@ -52,6 +52,12 @@ import {
   TYPOGRAPHY,
 } from './theme';
 
+import { planNiraRoute } from './api';
+import {
+  getNiraCurrentLocation,
+  startNiraNavigation,
+} from './native/niraNative';
+
 export default function HomeScreen({ 
   onLogout,
   onOpenNIRAPersonalProfile,
@@ -117,6 +123,11 @@ export default function HomeScreen({
     useState(false);
   
   const [showPhoneCall, setShowPhoneCall] = useState(false);  
+
+  const [navigationDestination, setNavigationDestination] =
+    useState('');
+  const [isPlanningRoute, setIsPlanningRoute] =
+    useState(false);
 
   const [creatingConversation, setCreatingConversation] =
     useState(false);
@@ -975,6 +986,96 @@ export default function HomeScreen({
     handleRestore(conversation);
   };
 
+  const handlePlanNavigation = async () => {
+    const destination = navigationDestination.trim();
+
+    if (!destination) {
+      Alert.alert('Destination required', 'Please enter a destination.');
+      return;
+    }
+
+    setIsPlanningRoute(true);
+
+    try {
+      const location = await getNiraCurrentLocation(
+        `navigation-${Date.now()}`
+      );
+
+      if (location.status !== 'SUCCESS') {
+        throw new Error(
+          location.message || 'Unable to retrieve your current location.'
+        );
+      }
+
+      const origin = {
+        latitude: Number(location.data.latitude),
+        longitude: Number(location.data.longitude),
+      };
+
+      const response = await planNiraRoute(origin, destination);
+
+      if (response.status !== 'SUCCESS' || !response.route) {
+        throw new Error(
+          response.message || 'Unable to calculate the route.'
+        );
+      }
+
+      const route = response.route;
+      const distanceKm = (
+        Number(route.distanceMeters) / 1000
+      ).toFixed(1);
+
+      const durationSeconds = Number(
+        String(route.duration || '').replace('s', '')
+      );
+
+      const durationMinutes = Math.round(durationSeconds / 60);
+
+      setIsPlanningRoute(false);
+
+      Alert.alert(
+        'Route ready',
+        `Destination: ${destination}\nDistance: ${distanceKm} km\nEstimated time: ${durationMinutes} minutes\n\nOpen Google Maps for navigation?`,
+        [
+          {
+            text: 'Cancel',
+            style: 'cancel',
+          },
+          {
+            text: 'Start Navigation',
+            onPress: async () => {
+              try {
+                const result = await startNiraNavigation(
+                  Number(route.destinationLatitude),
+                  Number(route.destinationLongitude),
+                  `navigation-start-${Date.now()}`
+                );
+
+                if (result.status !== 'SUCCESS') {
+                  throw new Error(
+                    result.message || 'Unable to start navigation.'
+                  );
+                }
+              } catch (error) {
+                Alert.alert(
+                  'Navigation error',
+                  error.message || 'Unable to open navigation.'
+                );
+              }
+            },
+          },
+        ]
+      );
+    } catch (error) {
+      setIsPlanningRoute(false);
+
+      Alert.alert(
+        'Navigation error',
+        error.message || 'Unable to plan your route.'
+      );
+    }
+  };
+
   /*
    * Open WhatsApp Assistant.
    */
@@ -1542,6 +1643,44 @@ export default function HomeScreen({
           </>
         )}
       </NIRACard>
+
+      {/* NIRA NAVIGATION */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>
+          NIRA Navigation
+        </Text>
+
+        <Text style={styles.communicationDescription}>
+          Find routes using your current GPS location and
+          traffic-aware route planning.
+        </Text>
+
+        <TextInput
+          style={styles.input}
+          placeholder="Enter destination (e.g. Rewa Railway Station)"
+          accessibilityLabel="Navigation destination"
+          value={navigationDestination}
+          onChangeText={setNavigationDestination}
+          autoCapitalize="words"
+          editable={!isPlanningRoute}
+        />
+
+        <NIRAButton
+          title={
+            isPlanningRoute
+              ? 'Planning Route...'
+              : 'Plan Route'
+          }
+          onPress={handlePlanNavigation}
+          disabled={isPlanningRoute}
+          accessibilityHint="Finds a route from your current location"
+          style={styles.createButton}
+        />
+
+        {isPlanningRoute ? (
+          <ActivityIndicator style={{ marginTop: 12 }} />
+        ) : null}
+      </View>
 
       {/* WHATSAPP ASSISTANT */}
       <View style={styles.card}>

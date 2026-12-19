@@ -33,6 +33,8 @@ if not SECRET_KEY:
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DJANGO_DEBUG", "False").lower() == "true"
 
+GOOGLE_ROUTES_API_KEY = os.getenv("GOOGLE_ROUTES_API_KEY", "")
+
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv("ALLOWED_HOSTS", "").split(",")
@@ -106,6 +108,7 @@ INSTALLED_APPS = [
     "memory",
     "people",
     "confirmations",
+    "navigation",
 ]
 
 AUTH_USER_MODEL = "users.User"

@@ -4,6 +4,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.location.Location
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+
 /**
  * Central entry point for NIRA Android action execution.
  */
@@ -18,6 +26,9 @@ class NiraActionDispatcher(
             NiraActionTypes.WEB_SEARCH,
             NiraActionTypes.OPEN_SETTINGS,
             NiraActionTypes.OPEN_MAPS,
+            NiraActionTypes.GET_CURRENT_LOCATION,
+            NiraActionTypes.PLAN_ROUTE,
+            NiraActionTypes.START_NAVIGATION,
             NiraActionTypes.OPEN_CAMERA,
             NiraActionTypes.SET_ALARM,
             NiraActionTypes.SET_TIMER,
@@ -151,6 +162,98 @@ class NiraActionDispatcher(
         }
     }
 
+    fun getCurrentLocation(
+        actionId: String,
+        onResult: (NiraActionResult) -> Unit
+    ) {
+        val finePermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        )
+
+        val coarsePermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+
+        if (
+            finePermission != PackageManager.PERMISSION_GRANTED &&
+            coarsePermission != PackageManager.PERMISSION_GRANTED
+        ) {
+            onResult(
+                NiraActionResult(
+                    actionId = actionId,
+                    actionType = NiraActionTypes.GET_CURRENT_LOCATION,
+                    status = NiraActionStatus.REQUIRES_PERMISSION,
+                    message = "Location permission is required."
+                )
+            )
+            return
+        }
+
+        try {
+            val locationClient =
+                LocationServices.getFusedLocationProviderClient(context)
+
+            locationClient.getCurrentLocation(
+                Priority.PRIORITY_HIGH_ACCURACY,
+                CancellationTokenSource().token
+            ).addOnSuccessListener { location: Location? ->
+
+                if (location == null) {
+                    onResult(
+                        failure(
+                            actionId,
+                            NiraActionTypes.GET_CURRENT_LOCATION,
+                            "Unable to retrieve current location. Check GPS settings."
+                        )
+                    )
+                    return@addOnSuccessListener
+                }
+
+                onResult(
+                    NiraActionResult(
+                        actionId = actionId,
+                        actionType = NiraActionTypes.GET_CURRENT_LOCATION,
+                        status = NiraActionStatus.SUCCESS,
+                        message = "Current location retrieved.",
+                        data = mapOf(
+                            "latitude" to location.latitude.toString(),
+                            "longitude" to location.longitude.toString(),
+                            "accuracyMeters" to location.accuracy.toString(),
+                            "timestamp" to location.time.toString()
+                        )
+                    )
+                )
+            }.addOnFailureListener { error ->
+                onResult(
+                    failure(
+                        actionId,
+                        NiraActionTypes.GET_CURRENT_LOCATION,
+                        error.message ?: "Location retrieval failed."
+                    )
+                )
+            }
+        } catch (error: SecurityException) {
+            onResult(
+                NiraActionResult(
+                    actionId = actionId,
+                    actionType = NiraActionTypes.GET_CURRENT_LOCATION,
+                    status = NiraActionStatus.REQUIRES_PERMISSION,
+                    message = "Location permission is required."
+                )
+            )
+        } catch (error: Exception) {
+            onResult(
+                failure(
+                    actionId,
+                    NiraActionTypes.GET_CURRENT_LOCATION,
+                    error.message ?: "Unable to retrieve current location."
+                )
+            )
+        }
+    }
+
     private fun failure(
         actionId: String,
         actionType: String,
@@ -162,5 +265,70 @@ class NiraActionDispatcher(
             status = NiraActionStatus.FAILED,
             message = message
         )
+    }
+
+    fun startNavigation(
+        latitude: Double,
+        longitude: Double,
+        actionId: String
+    ): NiraActionResult {
+
+        if (
+            !latitude.isFinite() ||
+            !longitude.isFinite() ||
+            latitude !in -90.0..90.0 ||
+            longitude !in -180.0..180.0
+        ) {
+            return failure(
+                actionId,
+                NiraActionTypes.START_NAVIGATION,
+                "Valid destination coordinates are required."
+            )
+        }
+
+        return try {
+            val navigationUri = Uri.parse(
+                "google.navigation:q=$latitude,$longitude&mode=d"
+            )
+
+            val intent = Intent(Intent.ACTION_VIEW, navigationUri).apply {
+                setPackage("com.google.android.apps.maps")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+
+            if (intent.resolveActivity(context.packageManager) == null) {
+                val fallbackUri = Uri.parse(
+                    "https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude&travelmode=driving"
+                )
+
+                val fallbackIntent = Intent(
+                    Intent.ACTION_VIEW,
+                    fallbackUri
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+
+                context.startActivity(fallbackIntent)
+            } else {
+                context.startActivity(intent)
+            }
+
+            NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.START_NAVIGATION,
+                status = NiraActionStatus.SUCCESS,
+                message = "Navigation handoff requested.",
+                data = mapOf(
+                    "latitude" to latitude.toString(),
+                    "longitude" to longitude.toString()
+                )
+            )
+        } catch (error: Exception) {
+            failure(
+                actionId,
+                NiraActionTypes.START_NAVIGATION,
+                error.message ?: "Unable to start navigation."
+            )
+        }
     }
 }
