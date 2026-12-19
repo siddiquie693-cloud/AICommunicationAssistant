@@ -157,3 +157,27 @@ export async function setNiraTimer(durationSeconds, label = '', actionId) {
 
   return NiraNative.setTimer(durationSeconds, label, actionId);
 }
+
+export async function createNiraReminder(
+  title,
+  description,
+  startTimeMillis,
+  endTimeMillis,
+  actionId
+) {
+  if (Platform.OS !== 'android') {
+    throw new Error('Reminder actions are available only on Android.');
+  }
+
+  if (!NiraNative || typeof NiraNative.createReminder !== 'function') {
+    throw new Error('NIRA reminder service is unavailable. Rebuild the Android app.');
+  }
+
+  return NiraNative.createReminder(
+    title,
+    description,
+    startTimeMillis,
+    endTimeMillis,
+    actionId
+  );
+}

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.AlarmClock
+import android.provider.CalendarContract
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -220,6 +221,76 @@ class NiraActionDispatcher(
                 actionId,
                 NiraActionTypes.SET_TIMER,
                 error.message ?: "Unable to set timer."
+            )
+        }
+    }
+
+    fun createReminder(
+        title: String,
+        description: String,
+        startTimeMillis: Long,
+        endTimeMillis: Long,
+        actionId: String
+    ): NiraActionResult {
+
+        if (title.isBlank()) {
+            return failure(
+                actionId,
+                NiraActionTypes.CREATE_REMINDER,
+                "Reminder title is required."
+            )
+        }
+
+        if (startTimeMillis <= 0 || endTimeMillis <= startTimeMillis) {
+            return failure(
+                actionId,
+                NiraActionTypes.CREATE_REMINDER,
+                "A valid reminder date and time are required."
+            )
+        }
+
+        return try {
+            val intent = Intent(Intent.ACTION_INSERT).apply {
+                data = CalendarContract.Events.CONTENT_URI
+                putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startTimeMillis)
+                putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endTimeMillis)
+                putExtra(CalendarContract.Events.TITLE, title.trim())
+
+                if (description.isNotBlank()) {
+                    putExtra(
+                        CalendarContract.Events.DESCRIPTION,
+                        description.trim()
+                    )
+                }
+
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+
+            context.startActivity(intent)
+
+            NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.CREATE_REMINDER,
+                status = NiraActionStatus.SUCCESS,
+                message = "Calendar reminder setup requested.",
+                data = mapOf(
+                    "title" to title.trim(),
+                    "startTimeMillis" to startTimeMillis.toString(),
+                    "endTimeMillis" to endTimeMillis.toString()
+                )
+            )
+        } catch (error: android.content.ActivityNotFoundException) {
+            NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.CREATE_REMINDER,
+                status = NiraActionStatus.UNSUPPORTED,
+                message = "No calendar application is available."
+            )
+        } catch (error: Exception) {
+            failure(
+                actionId,
+                NiraActionTypes.CREATE_REMINDER,
+                error.message ?: "Unable to create reminder."
             )
         }
     }

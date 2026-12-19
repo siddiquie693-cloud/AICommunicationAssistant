@@ -59,6 +59,7 @@ import {
   openNiraCamera,
   setNiraAlarm,
   setNiraTimer,
+  createNiraReminder,
 } from './native/niraNative';
 
 export default function HomeScreen({ 
@@ -137,7 +138,13 @@ export default function HomeScreen({
 
   const [timerMinutes, setTimerMinutes] = useState('5');
   const [timerLabel, setTimerLabel] = useState('');
-  const [isSettingTimer, setIsSettingTimer] = useState(false);  
+  const [isSettingTimer, setIsSettingTimer] = useState(false); 
+  
+  const [reminderTitle, setReminderTitle] = useState('');
+  const [reminderDescription, setReminderDescription] = useState('');
+  const [reminderDate, setReminderDate] = useState('');
+  const [reminderTime, setReminderTime] = useState('09:00');
+  const [isCreatingReminder, setIsCreatingReminder] = useState(false);
 
   const [isPlanningRoute, setIsPlanningRoute] =
     useState(false);
@@ -1085,6 +1092,47 @@ export default function HomeScreen({
     }
   };
 
+  const handleCreateReminder = async () => {
+    if (!reminderTitle.trim()) {
+      Alert.alert('Reminder required', 'Enter a reminder title.');
+      return;
+    }
+
+    if (!reminderDate || !reminderTime) {
+      Alert.alert('Date and time required', 'Select a date and time.');
+      return;
+    }
+
+    const startDate = new Date(`${reminderDate}T${reminderTime}:00`);
+
+    if (Number.isNaN(startDate.getTime()) || startDate <= new Date()) {
+      Alert.alert('Invalid date', 'Choose a valid future date and time.');
+      return;
+    }
+
+    const endDate = new Date(startDate.getTime() + 30 * 60 * 1000);
+
+    setIsCreatingReminder(true);
+
+    try {
+      const result = await createNiraReminder(
+        reminderTitle.trim(),
+        reminderDescription.trim(),
+        startDate.getTime(),
+        endDate.getTime(),
+        `reminder-${Date.now()}`
+      );
+
+      if (result.status !== 'SUCCESS') {
+        Alert.alert('Reminder unavailable', result.message);
+      }
+    } catch (error) {
+      Alert.alert('Reminder error', error.message);
+    } finally {
+      setIsCreatingReminder(false);
+    }
+  };
+
   const handlePlanNavigation = async () => {
     const destination = navigationDestination.trim();
 
@@ -1865,6 +1913,50 @@ export default function HomeScreen({
           title={isSettingTimer ? "Opening Timer..." : "Start Timer"}
           onPress={handleSetTimer}
           disabled={isSettingTimer}
+          style={styles.createButton}
+        />
+      </View>
+
+      {/* NIRA REMINDER */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>NIRA Reminder</Text>
+
+        <Text style={styles.communicationDescription}>
+          Create a reminder using your Android Calendar.
+        </Text>
+
+        <TextInput
+          style={styles.input}
+          placeholder="Reminder title"
+          value={reminderTitle}
+          onChangeText={setReminderTitle}
+        />
+
+        <TextInput
+          style={styles.input}
+          placeholder="Description (optional)"
+          value={reminderDescription}
+          onChangeText={setReminderDescription}
+        />
+
+        <TextInput
+          style={styles.input}
+          placeholder="Date (YYYY-MM-DD)"
+          value={reminderDate}
+          onChangeText={setReminderDate}
+        />
+
+        <TextInput
+          style={styles.input}
+          placeholder="Time (HH:MM, 24-hour)"
+          value={reminderTime}
+          onChangeText={setReminderTime}
+        />
+
+        <NIRAButton
+          title={isCreatingReminder ? "Opening Calendar..." : "Create Reminder"}
+          onPress={handleCreateReminder}
+          disabled={isCreatingReminder}
           style={styles.createButton}
         />
       </View>
