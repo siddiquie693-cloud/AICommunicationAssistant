@@ -57,6 +57,8 @@ import {
   getNiraCurrentLocation,
   startNiraNavigation,
   openNiraCamera,
+  setNiraAlarm,
+  setNiraTimer,
 } from './native/niraNative';
 
 export default function HomeScreen({ 
@@ -127,6 +129,16 @@ export default function HomeScreen({
 
   const [navigationDestination, setNavigationDestination] =
     useState('');
+  
+  const [alarmHour, setAlarmHour] = useState('7');
+  const [alarmMinute, setAlarmMinute] = useState('00');
+  const [alarmLabel, setAlarmLabel] = useState('');
+  const [isSettingAlarm, setIsSettingAlarm] = useState(false);
+
+  const [timerMinutes, setTimerMinutes] = useState('5');
+  const [timerLabel, setTimerLabel] = useState('');
+  const [isSettingTimer, setIsSettingTimer] = useState(false);  
+
   const [isPlanningRoute, setIsPlanningRoute] =
     useState(false);
 
@@ -1005,6 +1017,74 @@ export default function HomeScreen({
     }
   };
 
+  const handleSetAlarm = async () => {
+    const hour = Number(alarmHour);
+    const minute = Number(alarmMinute);
+
+    if (
+      !Number.isInteger(hour) ||
+      !Number.isInteger(minute) ||
+      hour < 0 || hour > 23 ||
+      minute < 0 || minute > 59
+    ) {
+      Alert.alert('Invalid alarm', 'Enter a valid time.');
+      return;
+    }
+
+    setIsSettingAlarm(true);
+
+    try {
+      const result = await setNiraAlarm(
+        hour,
+        minute,
+        alarmLabel.trim(),
+        `alarm-${Date.now()}`
+      );
+
+      if (result.status !== 'SUCCESS') {
+        Alert.alert('Alarm unavailable', result.message);
+      }
+    } catch (error) {
+      Alert.alert('Alarm error', error.message);
+    } finally {
+      setIsSettingAlarm(false);
+    }
+  };
+
+  const handleSetTimer = async () => {
+    const minutes = Number(timerMinutes);
+
+    if (
+      !Number.isInteger(minutes) ||
+      minutes < 1 ||
+      minutes > 1440
+    ) {
+      Alert.alert(
+        'Invalid timer',
+        'Enter a duration between 1 and 1440 minutes.'
+      );
+      return;
+    }
+
+    setIsSettingTimer(true);
+
+    try {
+      const result = await setNiraTimer(
+        minutes * 60,
+        timerLabel.trim(),
+        `timer-${Date.now()}`
+      );
+
+      if (result.status !== 'SUCCESS') {
+        Alert.alert('Timer unavailable', result.message);
+      }
+    } catch (error) {
+      Alert.alert('Timer error', error.message);
+    } finally {
+      setIsSettingTimer(false);
+    }
+  };
+
   const handlePlanNavigation = async () => {
     const destination = navigationDestination.trim();
 
@@ -1715,6 +1795,76 @@ export default function HomeScreen({
           title="Open Camera"
           onPress={handleOpenCamera}
           accessibilityHint="Opens the Android camera application"
+          style={styles.createButton}
+        />
+      </View>
+
+      {/* NIRA ALARM */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>NIRA Alarm</Text>
+
+        <Text style={styles.communicationDescription}>
+          Set an alarm using your Android Clock application.
+        </Text>
+
+        <TextInput
+          style={styles.input}
+          placeholder="Hour (0–23)"
+          keyboardType="number-pad"
+          value={alarmHour}
+          onChangeText={setAlarmHour}
+        />
+
+        <TextInput
+          style={styles.input}
+          placeholder="Minute (0–59)"
+          keyboardType="number-pad"
+          value={alarmMinute}
+          onChangeText={setAlarmMinute}
+        />
+
+        <TextInput
+          style={styles.input}
+          placeholder="Alarm label (optional)"
+          value={alarmLabel}
+          onChangeText={setAlarmLabel}
+        />
+
+        <NIRAButton
+          title={isSettingAlarm ? "Opening Alarm..." : "Set Alarm"}
+          onPress={handleSetAlarm}
+          disabled={isSettingAlarm}
+          style={styles.createButton}
+        />
+      </View>
+
+      {/* NIRA TIMER */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>NIRA Timer</Text>
+
+        <Text style={styles.communicationDescription}>
+          Start a countdown using your Android Clock application.
+        </Text>
+
+        <TextInput
+          style={styles.input}
+          placeholder="Duration in minutes"
+          keyboardType="number-pad"
+          value={timerMinutes}
+          onChangeText={setTimerMinutes}
+        />
+
+        <TextInput
+          style={styles.input}
+          placeholder="Timer label (optional)"
+          value={timerLabel}
+          onChangeText={setTimerLabel}
+        />
+
+        <NIRAButton
+          title={isSettingTimer ? "Opening Timer..." : "Start Timer"}
+          onPress={handleSetTimer}
+          disabled={isSettingTimer}
           style={styles.createButton}
         />
       </View>

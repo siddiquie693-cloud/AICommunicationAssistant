@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
+import android.provider.AlarmClock
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -110,6 +111,115 @@ class NiraActionDispatcher(
                 actionId,
                 NiraActionTypes.OPEN_CAMERA,
                 error.message ?: "Unable to open camera."
+            )
+        }
+    }
+
+    fun setAlarm(
+        hour: Int,
+        minute: Int,
+        label: String,
+        actionId: String
+    ): NiraActionResult {
+        if (hour !in 0..23 || minute !in 0..59) {
+            return failure(
+                actionId,
+                NiraActionTypes.SET_ALARM,
+                "Valid alarm hour and minute are required."
+            )
+        }
+
+        return try {
+            val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                putExtra(AlarmClock.EXTRA_HOUR, hour)
+                putExtra(AlarmClock.EXTRA_MINUTES, minute)
+                putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+
+                if (label.isNotBlank()) {
+                    putExtra(AlarmClock.EXTRA_MESSAGE, label.trim())
+                }
+
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+
+            context.startActivity(intent)
+
+            NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.SET_ALARM,
+                status = NiraActionStatus.SUCCESS,
+                message = "Alarm setup requested.",
+                data = mapOf(
+                    "hour" to hour.toString(),
+                    "minute" to minute.toString(),
+                    "label" to label.trim()
+                )
+            )
+        } catch (error: android.content.ActivityNotFoundException) {
+            NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.SET_ALARM,
+                status = NiraActionStatus.UNSUPPORTED,
+                message = "No alarm application is available."
+            )
+        } catch (error: Exception) {
+            failure(
+                actionId,
+                NiraActionTypes.SET_ALARM,
+                error.message ?: "Unable to set alarm."
+            )
+        }
+    }
+
+    fun setTimer(
+        durationSeconds: Int,
+        label: String,
+        actionId: String
+    ): NiraActionResult {
+        if (durationSeconds <= 0) {
+            return failure(
+                actionId,
+                NiraActionTypes.SET_TIMER,
+                "Timer duration must be greater than zero."
+            )
+        }
+
+        return try {
+            val intent = Intent(AlarmClock.ACTION_SET_TIMER).apply {
+                putExtra(AlarmClock.EXTRA_LENGTH, durationSeconds)
+                putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+
+                if (label.isNotBlank()) {
+                    putExtra(AlarmClock.EXTRA_MESSAGE, label.trim())
+                }
+
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+
+            context.startActivity(intent)
+
+            NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.SET_TIMER,
+                status = NiraActionStatus.SUCCESS,
+                message = "Timer setup requested.",
+                data = mapOf(
+                    "durationSeconds" to durationSeconds.toString(),
+                    "label" to label.trim()
+                )
+            )
+        } catch (error: android.content.ActivityNotFoundException) {
+            NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.SET_TIMER,
+                status = NiraActionStatus.UNSUPPORTED,
+                message = "No timer application is available."
+            )
+        } catch (error: Exception) {
+            failure(
+                actionId,
+                NiraActionTypes.SET_TIMER,
+                error.message ?: "Unable to set timer."
             )
         }
     }

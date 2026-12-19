@@ -133,3 +133,27 @@ export async function startNiraNavigation(
     actionId
   );
 }
+
+export async function setNiraAlarm(hour, minute, label = '', actionId) {
+  if (Platform.OS !== 'android') {
+    throw new Error('Alarm actions are available only on Android.');
+  }
+
+  if (!NiraNative || typeof NiraNative.setAlarm !== 'function') {
+    throw new Error('NIRA alarm service is unavailable. Rebuild the Android app.');
+  }
+
+  return NiraNative.setAlarm(hour, minute, label, actionId);
+}
+
+export async function setNiraTimer(durationSeconds, label = '', actionId) {
+  if (Platform.OS !== 'android') {
+    throw new Error('Timer actions are available only on Android.');
+  }
+
+  if (!NiraNative || typeof NiraNative.setTimer !== 'function') {
+    throw new Error('NIRA timer service is unavailable. Rebuild the Android app.');
+  }
+
+  return NiraNative.setTimer(durationSeconds, label, actionId);
+}
