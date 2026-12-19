@@ -3,6 +3,7 @@ package com.niraai.app.nativebridge
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.MediaStore
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -78,6 +79,37 @@ class NiraActionDispatcher(
                 actionId,
                 NiraActionTypes.OPEN_APP,
                 error.message ?: "Unable to launch application."
+            )
+        }
+    }
+
+    fun openCamera(actionId: String): NiraActionResult {
+        return try {
+            val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+
+            context.startActivity(cameraIntent)
+
+            NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.OPEN_CAMERA,
+                status = NiraActionStatus.SUCCESS,
+                message = "Camera launch requested.",
+                data = mapOf("intentAction" to MediaStore.ACTION_IMAGE_CAPTURE)
+            )
+        } catch (error: android.content.ActivityNotFoundException) {
+            NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.OPEN_CAMERA,
+                status = NiraActionStatus.UNSUPPORTED,
+                message = "No camera application is available."
+            )
+        } catch (error: Exception) {
+            failure(
+                actionId,
+                NiraActionTypes.OPEN_CAMERA,
+                error.message ?: "Unable to open camera."
             )
         }
     }

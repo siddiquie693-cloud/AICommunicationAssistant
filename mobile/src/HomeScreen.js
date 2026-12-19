@@ -56,6 +56,7 @@ import { planNiraRoute } from './api';
 import {
   getNiraCurrentLocation,
   startNiraNavigation,
+  openNiraCamera,
 } from './native/niraNative';
 
 export default function HomeScreen({ 
@@ -986,6 +987,24 @@ export default function HomeScreen({
     handleRestore(conversation);
   };
 
+  const handleOpenCamera = async () => {
+    try {
+      const result = await openNiraCamera(`camera-${Date.now()}`);
+
+      if (result.status !== 'SUCCESS') {
+        Alert.alert(
+          'Camera unavailable',
+          result.message || 'Unable to open the camera.'
+        );
+      }
+    } catch (error) {
+      Alert.alert(
+        'Camera error',
+        error.message || 'Unable to open the camera.'
+      );
+    }
+  };
+
   const handlePlanNavigation = async () => {
     const destination = navigationDestination.trim();
 
@@ -1680,6 +1699,24 @@ export default function HomeScreen({
         {isPlanningRoute ? (
           <ActivityIndicator style={{ marginTop: 12 }} />
         ) : null}
+      </View>
+
+      {/* NIRA CAMERA */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>
+          NIRA Camera
+        </Text>
+
+        <Text style={styles.communicationDescription}>
+          Open your Android camera directly through NIRA.
+        </Text>
+
+        <NIRAButton
+          title="Open Camera"
+          onPress={handleOpenCamera}
+          accessibilityHint="Opens the Android camera application"
+          style={styles.createButton}
+        />
       </View>
 
       {/* WHATSAPP ASSISTANT */}

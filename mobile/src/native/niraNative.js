@@ -42,6 +42,18 @@ export async function openNiraApp(packageName, actionId) {
   return NiraNative.openApp(packageName, actionId);
 }
 
+export async function openNiraCamera(actionId) {
+  if (Platform.OS !== 'android') {
+    throw new Error('Camera launching is available only on Android.');
+  }
+
+  if (!NiraNative || typeof NiraNative.openCamera !== 'function') {
+    throw new Error('NIRA camera launcher is unavailable. Rebuild the Android app.');
+  }
+
+  return NiraNative.openCamera(actionId);
+}
+
 export async function openNiraUrl(url, actionId) {
   if (Platform.OS !== 'android') {
     throw new Error('URL handling is available only on Android.');
