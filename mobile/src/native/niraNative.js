@@ -42,7 +42,10 @@ export async function openNiraApp(packageName, actionId) {
   return NiraNative.openApp(packageName, actionId);
 }
 
-export async function openNiraCamera(actionId) {
+export async function openNiraCamera(
+  actionId,
+  confirmed = false
+) {
   if (Platform.OS !== 'android') {
     throw new Error('Camera launching is available only on Android.');
   }
@@ -51,7 +54,7 @@ export async function openNiraCamera(actionId) {
     throw new Error('NIRA camera launcher is unavailable. Rebuild the Android app.');
   }
 
-  return NiraNative.openCamera(actionId);
+  return NiraNative.openCamera(actionId, confirmed);
 }
 
 export async function openNiraUrl(url, actionId) {
@@ -109,10 +112,12 @@ export async function getNiraCurrentLocation(actionId) {
 
   return NiraNative.getCurrentLocation(actionId);
 }
+
 export async function startNiraNavigation(
   latitude,
   longitude,
-  actionId
+  actionId,
+  confirmed = false
 ) {
   if (Platform.OS !== 'android') {
     throw new Error('Navigation is available only on Android.');
@@ -130,11 +135,18 @@ export async function startNiraNavigation(
   return NiraNative.startNavigation(
     latitude,
     longitude,
-    actionId
+    actionId,
+    confirmed
   );
 }
 
-export async function setNiraAlarm(hour, minute, label = '', actionId) {
+export async function setNiraAlarm(
+  hour,
+  minute,
+  label = '',
+  actionId,
+  confirmed = false
+) {
   if (Platform.OS !== 'android') {
     throw new Error('Alarm actions are available only on Android.');
   }
@@ -143,10 +155,21 @@ export async function setNiraAlarm(hour, minute, label = '', actionId) {
     throw new Error('NIRA alarm service is unavailable. Rebuild the Android app.');
   }
 
-  return NiraNative.setAlarm(hour, minute, label, actionId);
+  return NiraNative.setAlarm(
+    hour,
+    minute,
+    label,
+    actionId,
+    confirmed
+  );
 }
 
-export async function setNiraTimer(durationSeconds, label = '', actionId) {
+export async function setNiraTimer(
+  durationSeconds,
+  label = '',
+  actionId,
+  confirmed = false
+) {
   if (Platform.OS !== 'android') {
     throw new Error('Timer actions are available only on Android.');
   }
@@ -155,7 +178,12 @@ export async function setNiraTimer(durationSeconds, label = '', actionId) {
     throw new Error('NIRA timer service is unavailable. Rebuild the Android app.');
   }
 
-  return NiraNative.setTimer(durationSeconds, label, actionId);
+  return NiraNative.setTimer(
+    durationSeconds,
+    label,
+    actionId,
+    confirmed
+  );
 }
 
 export async function createNiraReminder(
@@ -163,7 +191,8 @@ export async function createNiraReminder(
   description,
   startTimeMillis,
   endTimeMillis,
-  actionId
+  actionId,
+  confirmed = false
 ) {
   if (Platform.OS !== 'android') {
     throw new Error('Reminder actions are available only on Android.');
@@ -178,7 +207,8 @@ export async function createNiraReminder(
     description,
     startTimeMillis,
     endTimeMillis,
-    actionId
+    actionId,
+    confirmed
   );
 }
 

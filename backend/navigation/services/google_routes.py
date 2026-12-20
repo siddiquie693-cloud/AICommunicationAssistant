@@ -1,22 +1,18 @@
 
 import requests
-from django.conf import settings
 
 
-GOOGLE_ROUTES_URL = (
-    "https://routes.googleapis.com/directions/v2:computeRoutes"
-)
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+OSRM_URL = "https://router.project-osrm.org/route/v1/driving"
 
-FIELD_MASK = (
-    "routes.duration,"
-    "routes.staticDuration,"
-    "routes.distanceMeters,"
-    "routes.polyline.encodedPolyline"
-)
+HEADERS = {
+    "User-Agent": "NIRA-AI/1.0"
+}
 
 
 class GoogleRoutesError(Exception):
     pass
+
 
 def validate_coordinates(point, name):
     if not isinstance(point, dict):
@@ -35,113 +31,87 @@ def validate_coordinates(point, name):
         "latitude": latitude,
         "longitude": longitude,
     }
+
+
 def geocode_address(address):
     if not isinstance(address, str) or not address.strip():
         raise GoogleRoutesError("A valid destination is required.")
 
-    api_key = getattr(settings, "GOOGLE_ROUTES_API_KEY", "")
-
-    if not api_key:
-        raise GoogleRoutesError(
-            "Google Maps API key is not configured."
-        )
-
     try:
         response = requests.get(
-            "https://maps.googleapis.com/maps/api/geocode/json",
+            NOMINATIM_URL,
             params={
-                "address": address.strip(),
-                "key": api_key,
+                "q": address.strip(),
+                "format": "jsonv2",
+                "limit": 1,
             },
+            headers=HEADERS,
             timeout=15,
         )
         response.raise_for_status()
-        data = response.json()
+        results = response.json()
 
     except (requests.RequestException, ValueError) as exc:
         raise GoogleRoutesError(
             "Unable to find the destination."
         ) from exc
 
-    if data.get("status") != "OK" or not data.get("results"):
+    if not results:
         raise GoogleRoutesError(
             "Destination could not be found. Please check the place name."
         )
 
-    location = data["results"][0]["geometry"]["location"]
-
     return validate_coordinates(
         {
-            "latitude": location["lat"],
-            "longitude": location["lng"],
+            "latitude": results[0]["lat"],
+            "longitude": results[0]["lon"],
         },
         "destination",
     )
+
 
 def compute_route(origin, destination):
     origin = validate_coordinates(origin, "origin")
     destination = validate_coordinates(destination, "destination")
 
-    api_key = getattr(settings, "GOOGLE_ROUTES_API_KEY", "")
-
-    if not api_key:
-        raise GoogleRoutesError("Google Routes API key is not configured.")
-
-    payload = {
-        "origin": {
-            "location": {
-                "latLng": {
-                    "latitude": origin["latitude"],
-                    "longitude": origin["longitude"],
-                }
-            }
-        },
-        "destination": {
-            "location": {
-                "latLng": {
-                    "latitude": destination["latitude"],
-                    "longitude": destination["longitude"],
-                }
-            }
-        },
-        "travelMode": "DRIVE",
-        "routingPreference": "TRAFFIC_AWARE_OPTIMAL",
-    }
-
-    headers = {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": api_key,
-        "X-Goog-FieldMask": FIELD_MASK,
-    }
+    coordinates = (
+        f"{origin['longitude']},{origin['latitude']};"
+        f"{destination['longitude']},{destination['latitude']}"
+    )
 
     try:
-        response = requests.post(
-            GOOGLE_ROUTES_URL,
-            json=payload,
-            headers=headers,
-            timeout=15,
+        response = requests.get(
+            f"{OSRM_URL}/{coordinates}",
+            params={
+                "overview": "full",
+                "geometries": "polyline",
+                "steps": "true",
+            },
+            headers=HEADERS,
+            timeout=20,
         )
         response.raise_for_status()
-    except requests.RequestException as exc:
+        data = response.json()
+
+    except (requests.RequestException, ValueError) as exc:
         raise GoogleRoutesError(
-            "Unable to retrieve a route from Google Maps."
+            "Unable to retrieve a route from the routing service."
         ) from exc
 
-    data = response.json()
-    routes = data.get("routes", [])
-
-    if not routes:
+    if data.get("code") != "Ok" or not data.get("routes"):
         raise GoogleRoutesError("No route was found.")
 
-    route = routes[0]
+    route = data["routes"][0]
+    duration = route.get("duration")
+
+    if duration is None:
+        raise GoogleRoutesError("Route duration is unavailable.")
 
     return {
-        "duration": route.get("duration"),
-        "staticDuration": route.get("staticDuration"),
-        "distanceMeters": route.get("distanceMeters"),
-        "encodedPolyline": route.get("polyline", {}).get(
-            "encodedPolyline"
-        ),
+        "duration": f"{duration}s",
+        "staticDuration": f"{duration}s",
+        "distanceMeters": route.get("distance"),
+        "encodedPolyline": route.get("geometry"),
         "destinationLatitude": destination["latitude"],
         "destinationLongitude": destination["longitude"],
     }

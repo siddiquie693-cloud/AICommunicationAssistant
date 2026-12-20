@@ -8,6 +8,7 @@ from rest_framework.test import APITestCase
 from .services.google_routes import (
     GoogleRoutesError,
     compute_route,
+    geocode_address,
     validate_coordinates,
 )
 
@@ -41,24 +42,54 @@ class CoordinateValidationTests(SimpleTestCase):
             validate_coordinates({}, "origin")
 
 
-class GoogleRoutesServiceTests(SimpleTestCase):
+class OpenStreetMapGeocodingTests(SimpleTestCase):
 
-    @patch("navigation.services.google_routes.requests.post")
-    @patch("navigation.services.google_routes.settings.GOOGLE_ROUTES_API_KEY", "test-key")
-    def test_compute_route_success(self, mock_post):
+    @patch("navigation.services.google_routes.requests.get")
+    def test_geocode_address_success(self, mock_get):
+        mock_response = Mock()
+        mock_response.json.return_value = [{
+            "lat": "24.3",
+            "lon": "81.3",
+        }]
+        mock_response.raise_for_status.return_value = None
+        mock_get.return_value = mock_response
+
+        result = geocode_address("Rewa, Madhya Pradesh")
+
+        self.assertEqual(result["latitude"], 24.3)
+        self.assertEqual(result["longitude"], 81.3)
+        mock_get.assert_called_once()
+
+    @patch("navigation.services.google_routes.requests.get")
+    def test_geocode_address_not_found(self, mock_get):
+        mock_response = Mock()
+        mock_response.json.return_value = []
+        mock_response.raise_for_status.return_value = None
+        mock_get.return_value = mock_response
+
+        with self.assertRaises(GoogleRoutesError):
+            geocode_address("Unknown place")
+
+    def test_geocode_address_rejects_empty_input(self):
+        with self.assertRaises(GoogleRoutesError):
+            geocode_address("")
+
+
+class OpenStreetMapRouteServiceTests(SimpleTestCase):
+
+    @patch("navigation.services.google_routes.requests.get")
+    def test_compute_route_success(self, mock_get):
         mock_response = Mock()
         mock_response.json.return_value = {
+            "code": "Ok",
             "routes": [{
-                "duration": "600s",
-                "staticDuration": "540s",
-                "distanceMeters": 5000,
-                "polyline": {
-                    "encodedPolyline": "test-polyline"
-                },
-            }]
+                "duration": 600,
+                "distance": 5000,
+                "geometry": "test-polyline",
+            }],
         }
         mock_response.raise_for_status.return_value = None
-        mock_post.return_value = mock_response
+        mock_get.return_value = mock_response
 
         result = compute_route(
             {"latitude": 24.3, "longitude": 81.3},
@@ -66,17 +97,27 @@ class GoogleRoutesServiceTests(SimpleTestCase):
         )
 
         self.assertEqual(result["duration"], "600s")
+        self.assertEqual(result["staticDuration"], "600s")
         self.assertEqual(result["distanceMeters"], 5000)
         self.assertEqual(result["encodedPolyline"], "test-polyline")
-        mock_post.assert_called_once()
+        mock_get.assert_called_once()
 
-    @patch("navigation.services.google_routes.settings.GOOGLE_ROUTES_API_KEY", "")
-    def test_missing_api_key(self):
+    @patch("navigation.services.google_routes.requests.get")
+    def test_compute_route_not_found(self, mock_get):
+        mock_response = Mock()
+        mock_response.json.return_value = {
+            "code": "NoRoute",
+            "routes": [],
+        }
+        mock_response.raise_for_status.return_value = None
+        mock_get.return_value = mock_response
+
         with self.assertRaises(GoogleRoutesError):
             compute_route(
                 {"latitude": 24.3, "longitude": 81.3},
                 {"latitude": 24.4, "longitude": 81.4},
             )
+
 
 class RoutePlanAPITests(APITestCase):
 
@@ -100,7 +141,7 @@ class RoutePlanAPITests(APITestCase):
 
         mock_compute_route.return_value = {
             "duration": "600s",
-            "staticDuration": "540s",
+            "staticDuration": "600s",
             "distanceMeters": 5000,
             "encodedPolyline": "test-polyline",
         }

@@ -70,10 +70,14 @@ class NiraNativeModule(reactContext: ReactApplicationContext) : ReactContextBase
     }
 
     @ReactMethod
-    fun openCamera(actionId: String, promise: Promise) {
+    fun openCamera(
+        actionId: String,
+        confirmed: Boolean,
+        promise: Promise
+    ) {
         try {
             val result = NiraActionDispatcher(reactApplicationContext)
-                .openCamera(actionId)
+                .openCamera(actionId, confirmed)
 
             val response = Arguments.createMap().apply {
                 putString("actionId", result.actionId)
@@ -100,11 +104,12 @@ class NiraNativeModule(reactContext: ReactApplicationContext) : ReactContextBase
         minute: Int,
         label: String,
         actionId: String,
+        confirmed: Boolean,
         promise: Promise
     ) {
         try {
             val result = NiraActionDispatcher(reactApplicationContext)
-                .setAlarm(hour, minute, label, actionId)
+                .setAlarm(hour, minute, label, actionId, confirmed)
 
             val response = Arguments.createMap().apply {
                 putString("actionId", result.actionId)
@@ -130,11 +135,12 @@ class NiraNativeModule(reactContext: ReactApplicationContext) : ReactContextBase
         durationSeconds: Int,
         label: String,
         actionId: String,
+        confirmed: Boolean,
         promise: Promise
     ) {
         try {
             val result = NiraActionDispatcher(reactApplicationContext)
-                .setTimer(durationSeconds, label, actionId)
+                .setTimer(durationSeconds, label, actionId, confirmed)
 
             val response = Arguments.createMap().apply {
                 putString("actionId", result.actionId)
@@ -162,6 +168,7 @@ class NiraNativeModule(reactContext: ReactApplicationContext) : ReactContextBase
         startTimeMillis: Double,
         endTimeMillis: Double,
         actionId: String,
+        confirmed: Boolean,
         promise: Promise
     ) {
         try {
@@ -171,7 +178,8 @@ class NiraNativeModule(reactContext: ReactApplicationContext) : ReactContextBase
                     description,
                     startTimeMillis.toLong(),
                     endTimeMillis.toLong(),
-                    actionId
+                    actionId,
+                    confirmed
                 )
 
             val response = Arguments.createMap().apply {
@@ -273,11 +281,17 @@ class NiraNativeModule(reactContext: ReactApplicationContext) : ReactContextBase
         latitude: Double,
         longitude: Double,
         actionId: String,
+        confirmed: Boolean,
         promise: Promise
     ) {
         try {
             val result = NiraActionDispatcher(reactApplicationContext)
-                .startNavigation(latitude, longitude, actionId)
+                .startNavigation(
+                    latitude,
+                    longitude,
+                    actionId,
+                    confirmed
+                )
 
             val response = Arguments.createMap().apply {
                 putString("actionId", result.actionId)

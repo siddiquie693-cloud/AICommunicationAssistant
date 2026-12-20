@@ -24,6 +24,12 @@ class NiraActionDispatcher(
     private val context: Context
 ) {
 
+    private val safetyPolicy = NiraActionSafetyPolicy()
+
+    private fun checkSafety(actionType: String): NiraSafetyAssessment {
+        return safetyPolicy.assess(actionType)
+    }
+
     fun getSupportedActions(): List<String> {
         return listOf(
             NiraActionTypes.OPEN_APP,
@@ -44,6 +50,16 @@ class NiraActionDispatcher(
     }
 
     fun openApp(packageName: String, actionId: String): NiraActionResult {
+
+        val safety = checkSafety(NiraActionTypes.OPEN_APP)
+        if (!safety.allowed) {
+            return failure(
+                actionId,
+                NiraActionTypes.OPEN_APP,
+                safety.reason
+            )
+        }
+
         if (packageName.isBlank()) {
             return failure(
                 actionId,
@@ -84,7 +100,30 @@ class NiraActionDispatcher(
         }
     }
 
-    fun openCamera(actionId: String): NiraActionResult {
+    fun openCamera(
+        actionId: String,
+        confirmed: Boolean = false
+    ): NiraActionResult {
+
+        val safety = checkSafety(NiraActionTypes.OPEN_CAMERA)
+
+        if (!safety.allowed) {
+            return failure(
+                actionId,
+                NiraActionTypes.OPEN_CAMERA,
+                safety.reason
+            )
+        }
+
+        if (safety.requiresConfirmation && !confirmed) {
+            return NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.OPEN_CAMERA,
+                status = NiraActionStatus.REQUIRES_CONFIRMATION,
+                message = "User confirmation is required before opening the camera."
+            )
+        }
+
         return try {
             val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -119,13 +158,34 @@ class NiraActionDispatcher(
         hour: Int,
         minute: Int,
         label: String,
-        actionId: String
+        actionId: String,
+        confirmed: Boolean = false
     ): NiraActionResult {
+
+        val safety = checkSafety(NiraActionTypes.SET_ALARM)
+
+        if (!safety.allowed) {
+            return failure(
+                actionId,
+                NiraActionTypes.SET_ALARM,
+                safety.reason
+            )
+        }
+
         if (hour !in 0..23 || minute !in 0..59) {
             return failure(
                 actionId,
                 NiraActionTypes.SET_ALARM,
                 "Valid alarm hour and minute are required."
+            )
+        }
+
+        if (safety.requiresConfirmation && !confirmed) {
+            return NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.SET_ALARM,
+                status = NiraActionStatus.REQUIRES_CONFIRMATION,
+                message = "User confirmation is required before setting an alarm."
             )
         }
 
@@ -174,13 +234,34 @@ class NiraActionDispatcher(
     fun setTimer(
         durationSeconds: Int,
         label: String,
-        actionId: String
+        actionId: String,
+        confirmed: Boolean = false
     ): NiraActionResult {
+
+        val safety = checkSafety(NiraActionTypes.SET_TIMER)
+
+        if (!safety.allowed) {
+            return failure(
+                actionId,
+                NiraActionTypes.SET_TIMER,
+                safety.reason
+            )
+        }
+
         if (durationSeconds <= 0) {
             return failure(
                 actionId,
                 NiraActionTypes.SET_TIMER,
                 "Timer duration must be greater than zero."
+            )
+        }
+
+        if (safety.requiresConfirmation && !confirmed) {
+            return NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.SET_TIMER,
+                status = NiraActionStatus.REQUIRES_CONFIRMATION,
+                message = "User confirmation is required before starting a timer."
             )
         }
 
@@ -229,8 +310,19 @@ class NiraActionDispatcher(
         description: String,
         startTimeMillis: Long,
         endTimeMillis: Long,
-        actionId: String
+        actionId: String,
+        confirmed: Boolean = false
     ): NiraActionResult {
+
+        val safety = checkSafety(NiraActionTypes.CREATE_REMINDER)
+
+        if (!safety.allowed) {
+            return failure(
+                actionId,
+                NiraActionTypes.CREATE_REMINDER,
+                safety.reason
+            )
+        }
 
         if (title.isBlank()) {
             return failure(
@@ -245,6 +337,15 @@ class NiraActionDispatcher(
                 actionId,
                 NiraActionTypes.CREATE_REMINDER,
                 "A valid reminder date and time are required."
+            )
+        }
+
+        if (safety.requiresConfirmation && !confirmed) {
+            return NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.CREATE_REMINDER,
+                status = NiraActionStatus.REQUIRES_CONFIRMATION,
+                message = "User confirmation is required before creating a reminder."
             )
         }
 
@@ -295,6 +396,16 @@ class NiraActionDispatcher(
     }
 
     fun openUrl(url: String, actionId: String): NiraActionResult {
+
+        val safety = checkSafety(NiraActionTypes.OPEN_URL)
+        if (!safety.allowed) {
+            return failure(
+                actionId,
+                NiraActionTypes.OPEN_URL,
+                safety.reason
+            )
+        }
+
         val uri = try {
             Uri.parse(url.trim())
         } catch (error: Exception) {
@@ -337,6 +448,16 @@ class NiraActionDispatcher(
     }
 
     fun webSearch(query: String, actionId: String): NiraActionResult {
+
+        val safety = checkSafety(NiraActionTypes.WEB_SEARCH)
+        if (!safety.allowed) {
+            return failure(
+                actionId,
+                NiraActionTypes.WEB_SEARCH,
+                safety.reason
+            )
+        }
+
         if (query.isBlank()) {
             return failure(
                 actionId,
@@ -378,6 +499,19 @@ class NiraActionDispatcher(
         actionId: String,
         onResult: (NiraActionResult) -> Unit
     ) {
+
+        val safety = checkSafety(NiraActionTypes.GET_CURRENT_LOCATION)
+        if (!safety.allowed) {
+            onResult(
+                failure(
+                    actionId,
+                    NiraActionTypes.GET_CURRENT_LOCATION,
+                    safety.reason
+                )
+            )
+            return
+        }
+
         val finePermission = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ACCESS_FINE_LOCATION
@@ -467,6 +601,16 @@ class NiraActionDispatcher(
     }
 
     fun controlMedia(command: String, actionId: String): NiraActionResult {
+
+        val safety = checkSafety(NiraActionTypes.PLAY_MEDIA)
+        if (!safety.allowed) {
+            return failure(
+                NiraActionTypes.PLAY_MEDIA,
+                actionId,
+                safety.reason
+            )
+        }
+
         val keyCode = when (command.trim().uppercase()) {
             "PLAY_PAUSE" -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
             "PLAY" -> KeyEvent.KEYCODE_MEDIA_PLAY
@@ -530,8 +674,19 @@ class NiraActionDispatcher(
     fun startNavigation(
         latitude: Double,
         longitude: Double,
-        actionId: String
+        actionId: String,
+        confirmed: Boolean = false
     ): NiraActionResult {
+
+        val safety = checkSafety(NiraActionTypes.START_NAVIGATION)
+
+        if (!safety.allowed) {
+            return failure(
+                actionId,
+                NiraActionTypes.START_NAVIGATION,
+                safety.reason
+            )
+        }
 
         if (
             !latitude.isFinite() ||
@@ -543,6 +698,15 @@ class NiraActionDispatcher(
                 actionId,
                 NiraActionTypes.START_NAVIGATION,
                 "Valid destination coordinates are required."
+            )
+        }
+
+        if (safety.requiresConfirmation && !confirmed) {
+            return NiraActionResult(
+                actionId = actionId,
+                actionType = NiraActionTypes.START_NAVIGATION,
+                status = NiraActionStatus.REQUIRES_CONFIRMATION,
+                message = "User confirmation is required before starting navigation."
             )
         }
 

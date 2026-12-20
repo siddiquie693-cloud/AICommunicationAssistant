@@ -1007,25 +1007,44 @@ export default function HomeScreen({
     handleRestore(conversation);
   };
 
-  const handleOpenCamera = async () => {
-    try {
-      const result = await openNiraCamera(`camera-${Date.now()}`);
+  const handleOpenCamera = () => {
+    Alert.alert(
+      'Open Camera',
+      'Do you want NIRA to open your phone camera?',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Open Camera',
+          onPress: async () => {
+            try {
+              const result = await openNiraCamera(
+                `camera-${Date.now()}`,
+                true
+              );
 
-      if (result.status !== 'SUCCESS') {
-        Alert.alert(
-          'Camera unavailable',
-          result.message || 'Unable to open the camera.'
-        );
-      }
-    } catch (error) {
-      Alert.alert(
-        'Camera error',
-        error.message || 'Unable to open the camera.'
-      );
-    }
+              if (result.status !== 'SUCCESS') {
+                Alert.alert(
+                  'Camera unavailable',
+                  result.message || 'Unable to open the camera.'
+                );
+              }
+            } catch (error) {
+              Alert.alert(
+                'Camera error',
+                error.message || 'Unable to open the camera.'
+              );
+            }
+          },
+        },
+      ],
+      { cancelable: true }
+    );
   };
 
-  const handleSetAlarm = async () => {
+  const handleSetAlarm = () => {
     const hour = Number(alarmHour);
     const minute = Number(alarmMinute);
 
@@ -1039,27 +1058,43 @@ export default function HomeScreen({
       return;
     }
 
-    setIsSettingAlarm(true);
+    const label = alarmLabel.trim();
 
-    try {
-      const result = await setNiraAlarm(
-        hour,
-        minute,
-        alarmLabel.trim(),
-        `alarm-${Date.now()}`
-      );
+    Alert.alert(
+      'Confirm Alarm',
+      `Set alarm for ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Set Alarm',
+          onPress: async () => {
+            setIsSettingAlarm(true);
 
-      if (result.status !== 'SUCCESS') {
-        Alert.alert('Alarm unavailable', result.message);
-      }
-    } catch (error) {
-      Alert.alert('Alarm error', error.message);
-    } finally {
-      setIsSettingAlarm(false);
-    }
+            try {
+              const result = await setNiraAlarm(
+                hour,
+                minute,
+                label,
+                `alarm-${Date.now()}`,
+                true
+              );
+
+              if (result.status !== 'SUCCESS') {
+                Alert.alert('Alarm unavailable', result.message);
+              }
+            } catch (error) {
+              Alert.alert('Alarm error', error.message);
+            } finally {
+              setIsSettingAlarm(false);
+            }
+          },
+        },
+      ],
+      { cancelable: true }
+    );
   };
-
-  const handleSetTimer = async () => {
+  
+  const handleSetTimer = () => {
     const minutes = Number(timerMinutes);
 
     if (
@@ -1074,26 +1109,42 @@ export default function HomeScreen({
       return;
     }
 
-    setIsSettingTimer(true);
+    const label = timerLabel.trim();
 
-    try {
-      const result = await setNiraTimer(
-        minutes * 60,
-        timerLabel.trim(),
-        `timer-${Date.now()}`
-      );
+    Alert.alert(
+      'Confirm Timer',
+      `Do you want to start a ${minutes}-minute timer?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Start Timer',
+          onPress: async () => {
+            setIsSettingTimer(true);
 
-      if (result.status !== 'SUCCESS') {
-        Alert.alert('Timer unavailable', result.message);
-      }
-    } catch (error) {
-      Alert.alert('Timer error', error.message);
-    } finally {
-      setIsSettingTimer(false);
-    }
+            try {
+              const result = await setNiraTimer(
+                minutes * 60,
+                label,
+                `timer-${Date.now()}`,
+                true
+              );
+
+              if (result.status !== 'SUCCESS') {
+                Alert.alert('Timer unavailable', result.message);
+              }
+            } catch (error) {
+              Alert.alert('Timer error', error.message);
+            } finally {
+              setIsSettingTimer(false);
+            }
+          },
+        },
+      ],
+      { cancelable: true }
+    );
   };
 
-  const handleCreateReminder = async () => {
+  const handleCreateReminder = () => {
     if (!reminderTitle.trim()) {
       Alert.alert('Reminder required', 'Enter a reminder title.');
       return;
@@ -1112,26 +1163,42 @@ export default function HomeScreen({
     }
 
     const endDate = new Date(startDate.getTime() + 30 * 60 * 1000);
+    const title = reminderTitle.trim();
+    const description = reminderDescription.trim();
 
-    setIsCreatingReminder(true);
+    Alert.alert(
+      'Confirm Reminder',
+      `Create reminder "${title}" for ${reminderDate} at ${reminderTime}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          onPress: async () => {
+            setIsCreatingReminder(true);
 
-    try {
-      const result = await createNiraReminder(
-        reminderTitle.trim(),
-        reminderDescription.trim(),
-        startDate.getTime(),
-        endDate.getTime(),
-        `reminder-${Date.now()}`
-      );
+            try {
+              const result = await createNiraReminder(
+                title,
+                description,
+                startDate.getTime(),
+                endDate.getTime(),
+                `reminder-${Date.now()}`,
+                true
+              );
 
-      if (result.status !== 'SUCCESS') {
-        Alert.alert('Reminder unavailable', result.message);
-      }
-    } catch (error) {
-      Alert.alert('Reminder error', error.message);
-    } finally {
-      setIsCreatingReminder(false);
-    }
+              if (result.status !== 'SUCCESS') {
+                Alert.alert('Reminder unavailable', result.message);
+              }
+            } catch (error) {
+              Alert.alert('Reminder error', error.message);
+            } finally {
+              setIsCreatingReminder(false);
+            }
+          },
+        },
+      ],
+      { cancelable: true }
+    );
   };
 
   const handleMediaCommand = async (command) => {
@@ -1213,7 +1280,8 @@ export default function HomeScreen({
                 const result = await startNiraNavigation(
                   Number(route.destinationLatitude),
                   Number(route.destinationLongitude),
-                  `navigation-start-${Date.now()}`
+                  `navigation-start-${Date.now()}`,
+                  true
                 );
 
                 if (result.status !== 'SUCCESS') {

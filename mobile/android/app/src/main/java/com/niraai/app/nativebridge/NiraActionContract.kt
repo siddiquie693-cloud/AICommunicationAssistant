@@ -28,6 +28,7 @@ object NiraActionStatus {
     const val FAILED = "FAILED"
     const val UNSUPPORTED = "UNSUPPORTED"
     const val REQUIRES_PERMISSION = "REQUIRES_PERMISSION"
+    const val REQUIRES_CONFIRMATION = "REQUIRES_CONFIRMATION"
 }
 
 /**
