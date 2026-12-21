@@ -17,4 +17,4 @@ WORKDIR /app/backend
 
 EXPOSE 8000
 
-CMD ["python", "-m", "daphne", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
+CMD ["sh", "-c", "python -m daphne -b 0.0.0.0 -p ${PORT:-8000} config.asgi:application"]
