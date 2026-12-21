@@ -19,7 +19,7 @@ from .serializers import (
     UserRegistrationSerializer,
     EmailVerificationTokenSerializer,
     PasswordResetTokenSerializer,
-    NIRAPersonalProfileSerializer,    
+    NIRAPersonalProfileSerializer,
 )
 
 from django.core.exceptions import (
@@ -63,7 +63,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         return NIRAPersonalProfile.objects.create(
             user=self.user,
         )
-    
+
     def test_user_keeps_account_identity_fields(self):
         user_fields = {
             field.name
@@ -312,7 +312,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         )
 
         with self.assertRaises(ValidationError):
-            profile.full_clean()         
+            profile.full_clean()
 
     def test_get_nira_personal_profile_returns_user_profile(self):
         profile = self._create_test_profile()
@@ -394,7 +394,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
             ensure_nira_profile_owner(
                 profile,
                 another_user,
-            )        
+            )
 
     def test_get_nira_personal_profile_returns_user_profile(self):
         profile = self._create_test_profile()
@@ -476,7 +476,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
             ensure_nira_profile_owner(
                 profile,
                 another_user,
-            )   
+            )
 
     def test_nira_personal_profile_serializer_contains_expected_fields(self):
         serializer = NIRAPersonalProfileSerializer()
@@ -609,7 +609,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         )
 
         with self.assertRaises(ValidationError):
-            profile.full_clean()   
+            profile.full_clean()
 
     def test_nira_personal_profile_api_requires_authentication(self):
         response = self.client.get(
@@ -676,7 +676,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertEqual(
             set(response.data.keys()),
             expected_fields,
-        )    
+        )
 
     def test_nira_personal_profile_api_creates_missing_profile(self):
         self._create_test_user()
@@ -735,7 +735,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertEqual(
             response.data["user"],
             another_user.id,
-        ) 
+        )
 
     def test_nira_personal_profile_api_patch_does_not_modify_another_users_profile(self):
         self._create_test_user()
@@ -773,7 +773,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertEqual(
             other_profile.skills,
             ["Original Skill"],
-        )         
+        )
 
     def test_nira_personal_profile_api_updates_profile(self):
         self._create_test_user()
@@ -859,7 +859,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertEqual(
             response.data["custom_instructions"],
             "Be concise.",
-        )  
+        )
 
     def test_nira_personal_profile_api_patch_returns_validation_error(self):
         self._create_test_user()
@@ -886,7 +886,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertIn(
             "skills",
             response.data,
-        )  
+        )
 
     def test_preferred_language_is_reused_from_user_account(self):
         self.assertTrue(
@@ -901,7 +901,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "preferred_language",
             profile_fields,
-        )                  
+        )
 
     def test_voice_language_is_reused_from_user_account(self):
         self.assertTrue(
@@ -916,7 +916,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "voice_language",
             profile_fields,
-        )         
+        )
 
     def test_response_style_is_stored_in_communication_style(self):
         profile_fields = {
@@ -932,7 +932,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "response_style",
             profile_fields,
-        )    
+        )
 
     def test_formality_preference_is_stored_in_communication_style(self):
         profile_fields = {
@@ -953,7 +953,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "formal_casual",
             profile_fields,
-        )    
+        )
 
     def test_response_length_is_stored_in_communication_style(self):
         profile_fields = {
@@ -969,7 +969,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "response_length",
             profile_fields,
-        )    
+        )
 
     def test_channel_preferences_are_stored_in_communication_style(self):
         profile_fields = {
@@ -985,7 +985,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "channel_preferences",
             profile_fields,
-        )    
+        )
 
     def test_communication_style_supports_channel_specific_preferences(self):
         profile = self._create_test_profile()
@@ -1028,7 +1028,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
                 "response_style"
             ],
             "conversational",
-        )    
+        )
 
     def test_communication_style_supports_all_phase_2_preferences(self):
         profile = self._create_test_profile()
@@ -1087,7 +1087,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertIn(
             "call",
             communication_style["channels"],
-        )    
+        )
 
     def test_professional_communication_uses_custom_instructions(self):
         profile_fields = {
@@ -1103,7 +1103,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "professional_communication",
             profile_fields,
-        )    
+        )
 
     def test_preferred_response_behavior_uses_custom_instructions(self):
         profile_fields = {
@@ -1119,7 +1119,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "preferred_response_behavior",
             profile_fields,
-        )    
+        )
 
     def test_always_ask_before_sending_uses_custom_instructions(self):
         profile_fields = {
@@ -1135,7 +1135,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "always_ask_before_sending",
             profile_fields,
-        )    
+        )
 
     def test_unknown_contact_rule_uses_custom_instructions(self):
         profile_fields = {
@@ -1151,7 +1151,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "unknown_contact_rule",
             profile_fields,
-        )    
+        )
 
     def test_language_preferences_rule_uses_custom_instructions(self):
         profile_fields = {
@@ -1167,7 +1167,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "language_preferences_rule",
             profile_fields,
-        )    
+        )
 
     def test_personal_rules_use_custom_instructions(self):
         profile_fields = {
@@ -1183,7 +1183,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "personal_rules",
             profile_fields,
-        )    
+        )
 
     def test_custom_instructions_store_user_defined_rules(self):
         profile = self._create_test_profile()
@@ -1225,7 +1225,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertIn(
             "Ask when my request is ambiguous.",
             profile.custom_instructions,
-        )    
+        )
 
     def test_custom_instructions_are_preserved_during_profile_update(self):
         profile = self._create_test_profile()
@@ -1254,7 +1254,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertEqual(
             profile.interests,
             ["AI", "Python"],
-        )    
+        )
 
     def test_empty_custom_instructions_are_valid(self):
         profile = self._create_test_profile()
@@ -1269,7 +1269,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertEqual(
             profile.custom_instructions,
             "",
-        )    
+        )
 
     def test_profile_privacy_uses_privacy_settings(self):
         profile_fields = {
@@ -1285,7 +1285,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "profile_privacy",
             profile_fields,
-        )    
+        )
 
     def test_ai_usage_control_uses_privacy_settings(self):
         profile_fields = {
@@ -1301,7 +1301,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "ai_usage_enabled",
             profile_fields,
-        )    
+        )
 
     def test_memory_permission_uses_memory_settings(self):
         profile_fields = {
@@ -1317,7 +1317,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "memory_permission",
             profile_fields,
-        )    
+        )
 
     def test_cloud_ai_preference_uses_privacy_settings(self):
         profile_fields = {
@@ -1333,7 +1333,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "cloud_ai_preference",
             profile_fields,
-        )    
+        )
 
     def test_sensitive_information_controls_use_privacy_settings(self):
         profile_fields = {
@@ -1349,7 +1349,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertNotIn(
             "sensitive_information_controls",
             profile_fields,
-        )    
+        )
 
     def test_profile_deletion_is_supported_by_user_ownership(self):
         profile_fields = {
@@ -1365,7 +1365,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
         self.assertEqual(
             NIRAPersonalProfile._meta.get_field("user").one_to_one,
             True,
-        )    
+        )
 
     def test_privacy_and_ai_controls_store_expected_settings(self):
         profile = self._create_test_profile()
@@ -1408,7 +1408,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
 
         self.assertTrue(
             profile.memory_settings["enabled"],
-        )    
+        )
 
     def test_privacy_and_ai_controls_can_be_disabled(self):
         profile = self._create_test_profile()
@@ -1451,7 +1451,7 @@ class NIRAPersonalProfileArchitectureTestCase(APITestCase):
 
         self.assertFalse(
             profile.memory_settings["enabled"],
-        )    
+        )
 
 class UserLoginAPITestCase(APITestCase):
     def setUp(self):
@@ -2027,7 +2027,7 @@ class UserLoginAPITestCase(APITestCase):
         self.assertNotIn(
             "refresh",
             response.data,
-        )    
+        )
 
 
 class UserRegistrationSerializerTestCase(APITestCase):
@@ -2153,7 +2153,7 @@ class UserRegistrationAPITestCase(APITestCase):
 
         self.assertFalse(
             called_token.used,
-        )    
+        )
 
     def test_duplicate_email_is_rejected(self):
         User.objects.create_user(
@@ -2166,7 +2166,7 @@ class UserRegistrationAPITestCase(APITestCase):
             "username": "newuser",
             "email": "existing@example.com",
             "password": "StrongPass123",
-        } 
+        }
 
         response = self.client.post(
             "/api/auth/register/",
@@ -2207,7 +2207,7 @@ class UserRegistrationAPITestCase(APITestCase):
         data = {
             "username": "missingemail",
             "password": "StrongPass123",
-        } 
+        }
         response = self.client.post(
             "/api/auth/register/",
             data, format="json",
@@ -2218,7 +2218,7 @@ class UserRegistrationAPITestCase(APITestCase):
             status.HTTP_400_BAD_REQUEST,
         )
 
-        self.assertIn("email", response.data) 
+        self.assertIn("email", response.data)
 
 class EmailVerificationTokenTestCase(APITestCase):
     def setUp(self):
@@ -2257,7 +2257,7 @@ class EmailVerificationTokenTestCase(APITestCase):
         token.expires_at = timezone.now() - timedelta(minutes=1)
         token.save(update_fields=["expires_at"])
 
-        self.assertTrue(token.is_expired())    
+        self.assertTrue(token.is_expired())
 
 class EmailVerificationAPITestCase(APITestCase):
     def setUp(self):
@@ -2409,7 +2409,7 @@ class ResendVerificationAPITestCase(APITestCase):
 
         self.assertFalse(
             called_token.used,
-        ) 
+        )
 
     def test_resend_verification_invalidates_old_token(self):
         token_serializer = EmailVerificationTokenSerializer()
@@ -2518,7 +2518,7 @@ class ResendVerificationAPITestCase(APITestCase):
         self.assertIn(
             "email",
             response.data,
-        )                   
+        )
 
 class PasswordResetTokenTestCase(APITestCase):
     def setUp(self):
@@ -2627,9 +2627,9 @@ class ForgotPasswordAPItestCase(APITestCase):
 
         self.assertFalse(
             called_token.used,
-        ) 
+        )
 
-       
+
     def test_forgot_password_unknow_email(self):
         response = self.client.post(
             "/api/auth/forgot-password/",
@@ -2664,7 +2664,7 @@ class ForgotPasswordAPItestCase(APITestCase):
         self.assertEqual(
             response.status_code,
             status.HTTP_400_BAD_REQUEST,
-        )       
+        )
 
 class ResetPasswordAPITestCase(APITestCase):
     def setUp(self):
@@ -2857,7 +2857,7 @@ class LanguageListAPITestCase(APITestCase):
             name="Test French",
             code="test-fr",
             native_name="Test Francias",
-            is_active=False,      
+            is_active=False,
         )
 
     def test_language_list_returns_active_languages(self):
@@ -2928,4 +2928,285 @@ class LanguageListAPITestCase(APITestCase):
         self.assertEqual(
             names,
             sorted(names),
-        )            
+        )
+
+class DeviceRegistrationAPITestCase(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="device_registration_user",
+            email="device_registration@example.com",
+            password="StrongPass123",
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def _create_key_pair(self):
+        import base64
+
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+
+        private_key = ec.generate_private_key(ec.SECP256R1())
+
+        public_key_der = private_key.public_key().public_bytes(
+            encoding=serialization.Encoding.DER,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+
+        public_key_b64 = base64.b64encode(
+            public_key_der
+        ).decode("ascii")
+
+        return private_key, public_key_b64
+
+    def _request_challenge(self, device_id="nira-test-device-001"):
+        return self.client.post(
+            "/api/auth/device/challenge/",
+            {"device_id": device_id},
+            format="json",
+        )
+
+    def _register_device(
+        self,
+        challenge_response,
+        private_key,
+        public_key_b64,
+        device_id="nira-test-device-001",
+    ):
+        import base64
+
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
+
+        signature = private_key.sign(
+            challenge_response.data["challenge"].encode("utf-8"),
+            ec.ECDSA(hashes.SHA256()),
+        )
+
+        return self.client.post(
+            "/api/auth/device/register/",
+            {
+                "device_id": device_id,
+                "challenge_id": challenge_response.data["challenge_id"],
+                "public_key": public_key_b64,
+                "signature": base64.b64encode(
+                    signature
+                ).decode("ascii"),
+            },
+            format="json",
+        )
+
+    def test_authenticated_user_can_request_device_challenge(self):
+        response = self._request_challenge()
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertIn("challenge_id", response.data)
+        self.assertIn("challenge", response.data)
+        self.assertEqual(response.data["expires_in"], 300)
+
+    def test_user_can_register_device_with_valid_signature(self):
+        private_key, public_key_b64 = self._create_key_pair()
+        challenge_response = self._request_challenge()
+
+        response = self._register_device(
+            challenge_response,
+            private_key,
+            public_key_b64,
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_201_CREATED,
+        )
+        self.assertTrue(response.data["verified"])
+
+        from .models import RegisteredDevice
+
+        device = RegisteredDevice.objects.get(
+            device_id="nira-test-device-001"
+        )
+        self.assertEqual(device.user, self.user)
+        self.assertEqual(device.public_key, public_key_b64)
+        self.assertTrue(device.is_active)
+        self.assertIsNotNone(device.last_verified_at)
+
+    def test_invalid_signature_is_rejected(self):
+        import base64
+
+        private_key, public_key_b64 = self._create_key_pair()
+        challenge_response = self._request_challenge()
+
+        invalid_signature = base64.b64encode(
+            b"invalid-signature"
+        ).decode("ascii")
+
+        response = self.client.post(
+            "/api/auth/device/register/",
+            {
+                "device_id": "nira-test-device-001",
+                "challenge_id": challenge_response.data["challenge_id"],
+                "public_key": public_key_b64,
+                "signature": invalid_signature,
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_challenge_cannot_be_reused(self):
+        private_key, public_key_b64 = self._create_key_pair()
+        challenge_response = self._request_challenge()
+
+        first_response = self._register_device(
+            challenge_response,
+            private_key,
+            public_key_b64,
+        )
+
+        second_response = self._register_device(
+            challenge_response,
+            private_key,
+            public_key_b64,
+        )
+
+        self.assertEqual(
+            first_response.status_code,
+            status.HTTP_201_CREATED,
+        )
+        self.assertEqual(
+            second_response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_expired_challenge_is_rejected(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import DeviceRegistrationChallenge
+
+        challenge_response = self._request_challenge()
+
+        DeviceRegistrationChallenge.objects.filter(
+            id=challenge_response.data["challenge_id"]
+        ).update(
+            expires_at=timezone.now() - timedelta(minutes=1)
+        )
+
+        private_key, public_key_b64 = self._create_key_pair()
+
+        response = self._register_device(
+            challenge_response,
+            private_key,
+            public_key_b64,
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_device_already_owned_by_another_user_is_rejected(self):
+        from .models import RegisteredDevice
+
+        another_user = User.objects.create_user(
+            username="another_device_owner",
+            email="another_device_owner@example.com",
+            password="StrongPass123",
+        )
+
+        RegisteredDevice.objects.create(
+            user=another_user,
+            device_id="owned-device-001",
+            public_key="existing-public-key",
+        )
+
+        response = self._request_challenge(
+            device_id="owned-device-001"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_revoked_device_cannot_request_challenge(self):
+        from .models import RegisteredDevice
+
+        RegisteredDevice.objects.create(
+            user=self.user,
+            device_id="revoked-device-001",
+            public_key="existing-public-key",
+            is_active=False,
+        )
+
+        response = self._request_challenge(
+            device_id="revoked-device-001"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_existing_device_rejects_different_public_key(self):
+        from .models import RegisteredDevice
+
+        old_private_key, old_public_key = self._create_key_pair()
+        new_private_key, new_public_key = self._create_key_pair()
+
+        RegisteredDevice.objects.create(
+            user=self.user,
+            device_id="nira-test-device-001",
+            public_key=old_public_key,
+        )
+
+        challenge_response = self._request_challenge()
+
+        response = self._register_device(
+            challenge_response,
+            new_private_key,
+            new_public_key,
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            RegisteredDevice.objects.get(
+                device_id="nira-test-device-001"
+            ).public_key,
+            old_public_key,
+        )
+
+    def test_another_users_challenge_cannot_be_used(self):
+        another_user = User.objects.create_user(
+            username="challenge_owner",
+            email="challenge_owner@example.com",
+            password="StrongPass123",
+        )
+
+        private_key, public_key_b64 = self._create_key_pair()
+
+        self.client.force_authenticate(user=another_user)
+        challenge_response = self._request_challenge(
+            device_id="challenge-owner-device"
+        )
+
+        self.client.force_authenticate(user=self.user)
+
+        response = self._register_device(
+            challenge_response,
+            private_key,
+            public_key_b64,
+            device_id="challenge-owner-device",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_404_NOT_FOUND,
+        )

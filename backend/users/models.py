@@ -104,7 +104,7 @@ class PasswordResetToken(models.Model):
         return timezone.now() >= self.expires_at
 
     def __str__(self):
-        return f"Password reset token for {self.user.email}"  
+        return f"Password reset token for {self.user.email}"
 
 class Language(models.Model):
     name = models.CharField(
@@ -134,7 +134,7 @@ class Language(models.Model):
     )
 
     def __str__(self):
-        return f"{self.name} ({self.code})"      
+        return f"{self.name} ({self.code})"
 
 class NIRAPersonalProfile(models.Model):
     user = models.OneToOneField(
@@ -230,4 +230,45 @@ class NIRAPersonalProfile(models.Model):
             raise ValidationError(errors)
 
     def __str__(self):
-        return f"NIRA Personal Profile for {self.user.email}"    
+        return f"NIRA Personal Profile for {self.user.email}"
+
+class RegisteredDevice(models.Model):
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="registered_devices",
+    )
+    device_id = models.CharField(max_length=128, unique=True)
+    public_key = models.TextField()
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_verified_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.user_id}:{self.device_id}"
+
+
+class DeviceRegistrationChallenge(models.Model):
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="device_registration_challenges",
+    )
+    device_id = models.CharField(max_length=128)
+    challenge = models.CharField(max_length=128, unique=True)
+    expires_at = models.DateTimeField()
+    used = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def is_expired(self):
+        return timezone.now() >= self.expires_at

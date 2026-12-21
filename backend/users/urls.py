@@ -3,6 +3,11 @@ from rest_framework_simplejwt.views import (
     TokenRefreshView,
 )
 
+from .device_views import (
+    DeviceChallengeAPIView,
+    DeviceRegistrationAPIView,
+)
+
 from .views import (
     LogoutAPIView,
     UserRegistrationAPIVIew,
@@ -32,4 +37,15 @@ urlpatterns = [
     path("reset-password/", ResetPasswordAPIView.as_view(), name="reset-password",),
     path("resend-verification/", ResendVerificationAPIView.as_view(), name="resend-verification",),
     path("languages/", LanguageListAPIView.as_view(), name="language-list",),
+
+    path(
+        "device/challenge/",
+        DeviceChallengeAPIView.as_view(),
+        name="device-challenge",
+    ),
+    path(
+        "device/register/",
+        DeviceRegistrationAPIView.as_view(),
+        name="device-register",
+    ),
 ]
