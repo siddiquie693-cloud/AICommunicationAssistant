@@ -223,3 +223,100 @@ export async function controlNiraMedia(command, actionId) {
 
   return NiraNative.controlMedia(command, actionId);
 }
+
+export async function generateNiraDeviceId() {
+  if (Platform.OS !== 'android') {
+    throw new Error('Device ID generation is supported only on Android.');
+  }
+
+  const nativeModule = NativeModules.NiraNative;
+
+  if (!nativeModule?.generateDeviceId) {
+    throw new Error('NIRA native device ID module is unavailable.');
+  }
+
+  return nativeModule.generateDeviceId();
+}
+
+
+export async function generateNiraDeviceKeyPair() {
+  if (Platform.OS !== 'android') {
+    throw new Error('Device key generation is supported only on Android.');
+  }
+
+  if (typeof NiraNative?.generateDeviceKeyPair !== 'function') {
+    throw new Error('NIRA device key manager is unavailable. Rebuild the Android app.');
+  }
+
+  return NiraNative.generateDeviceKeyPair();
+}
+
+export async function getNiraDevicePublicKey() {
+  if (Platform.OS !== 'android') {
+    throw new Error('Device public key is available only on Android.');
+  }
+
+  if (typeof NiraNative?.getDevicePublicKey !== 'function') {
+    throw new Error('NIRA device public key service is unavailable.');
+  }
+
+  return NiraNative.getDevicePublicKey();
+}
+
+export async function signNiraDeviceChallenge(challenge) {
+  if (Platform.OS !== 'android') {
+    throw new Error('Device challenge signing is supported only on Android.');
+  }
+
+  if (typeof NiraNative?.signDeviceChallenge !== 'function') {
+    throw new Error('NIRA device signing service is unavailable.');
+  }
+
+  if (typeof challenge !== 'string' || !challenge.trim()) {
+    throw new Error('A valid challenge is required.');
+  }
+
+  return NiraNative.signDeviceChallenge(challenge);
+}
+
+export async function hasNiraDeviceKeyPair() {
+  if (Platform.OS !== 'android') {
+    throw new Error('Device key verification is supported only on Android.');
+  }
+
+  if (typeof NiraNative?.hasDeviceKeyPair !== 'function') {
+    throw new Error('NIRA device key verification is unavailable.');
+  }
+
+  return NiraNative.hasDeviceKeyPair();
+}
+
+export async function verifyNiraDeviceChallenge(
+  challenge,
+  signature
+) {
+  if (Platform.OS !== 'android') {
+    throw new Error(
+      'Device challenge verification is supported only on Android.'
+    );
+  }
+
+  if (typeof NiraNative?.verifyDeviceChallenge !== 'function') {
+    throw new Error(
+      'NIRA device signature verification is unavailable. Rebuild the Android app.'
+    );
+  }
+
+  if (typeof challenge !== 'string' || !challenge.trim()) {
+    throw new Error('A valid challenge is required.');
+  }
+
+  if (typeof signature !== 'string' || !signature.trim()) {
+    throw new Error('A valid signature is required.');
+  }
+
+  return NiraNative.verifyDeviceChallenge(
+    challenge,
+    signature
+  );
+}

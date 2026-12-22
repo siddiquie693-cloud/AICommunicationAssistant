@@ -1,5 +1,7 @@
 package com.niraai.app.nativebridge
 
+import java.util.UUID
+
 import android.os.Build
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -41,6 +43,15 @@ class NiraNativeModule(reactContext: ReactApplicationContext) : ReactContextBase
             promise.resolve(info)
         } catch (error: Exception) {
             promise.reject("NIRA_NATIVE_ERROR", error)
+        }
+    }
+
+    @ReactMethod
+    fun generateDeviceId(promise: Promise) {
+        try {
+            promise.resolve(UUID.randomUUID().toString())
+        } catch (error: Exception) {
+            promise.reject("NIRA_DEVICE_ID_ERROR", error)
         }
     }
 
@@ -334,6 +345,63 @@ class NiraNativeModule(reactContext: ReactApplicationContext) : ReactContextBase
             promise.resolve(response)
         } catch (error: Exception) {
             promise.reject("NIRA_MEDIA_CONTROL_ERROR", error)
+        }
+    }
+
+    @ReactMethod
+    fun generateDeviceKeyPair(promise: Promise) {
+        try {
+            promise.resolve(NiraDeviceKeyManager.generateKeyPair())
+        } catch (error: Exception) {
+            promise.reject("NIRA_KEY_GENERATION_ERROR", error)
+        }
+    }
+
+    @ReactMethod
+    fun getDevicePublicKey(promise: Promise) {
+        try {
+            promise.resolve(NiraDeviceKeyManager.getPublicKey())
+        } catch (error: Exception) {
+            promise.reject("NIRA_PUBLIC_KEY_ERROR", error)
+        }
+    }
+
+    @ReactMethod
+    fun signDeviceChallenge(challenge: String, promise: Promise) {
+        try {
+            promise.resolve(NiraDeviceKeyManager.signChallenge(challenge))
+        } catch (error: Exception) {
+            promise.reject("NIRA_CHALLENGE_SIGN_ERROR", error)
+        }
+    }
+
+    @ReactMethod
+    fun hasDeviceKeyPair(promise: Promise) {
+        try {
+            promise.resolve(NiraDeviceKeyManager.hasKeyPair())
+        } catch (error: Exception) {
+            promise.reject("NIRA_KEY_CHECK_ERROR", error)
+        }
+    }
+
+    @ReactMethod
+    fun verifyDeviceChallenge(
+        challenge: String,
+        signature: String,
+        promise: Promise
+    ) {
+        try {
+            promise.resolve(
+                NiraDeviceKeyManager.verifyChallenge(
+                    challenge,
+                    signature
+                )
+            )
+        } catch (error: Exception) {
+            promise.reject(
+                "NIRA_CHALLENGE_VERIFY_ERROR",
+                error
+            )
         }
     }
 }

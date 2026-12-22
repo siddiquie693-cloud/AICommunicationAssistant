@@ -50,6 +50,10 @@ import {
 } from './src/session';
 
 import {
+  registerNiraDevice,
+} from './src/deviceRegistration';
+
+import {
   subscribeToNetworkState,
 } from './src/network';
 
@@ -64,6 +68,7 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isInitializing, setIsInitializing] = useState(true);
   const [isOffline, setIsOffline] = useState(false);
+  const [deviceStatus, setDeviceStatus] = useState('pending');
 
   useEffect(() => {
     let mounted = true;
@@ -79,12 +84,40 @@ export default function App() {
           return;
         }
 
+        // Verify the existing user session first.
         await getCurrentUser(token);
 
         if (mounted) {
           setIsAuthenticated(true);
         }
+
+        // Device verification is a separate operation.
+        try {
+          await registerNiraDevice();
+
+          if (mounted) {
+            setDeviceStatus('verified');
+          }
+        } catch (registrationError) {
+          console.log(
+            '[DEVICE REGISTRATION ERROR]',
+            registrationError?.message
+          );
+
+          if (mounted) {
+            setDeviceStatus(
+              registrationError?.status === 403
+                ? 'rejected'
+                : 'pending'
+            );
+          }
+        }
       } catch (error) {
+        console.log(
+          '[AUTHENTICATION ERROR]',
+          error?.message
+        );
+
         if (mounted) {
           setIsAuthenticated(false);
         }
@@ -128,6 +161,7 @@ export default function App() {
       setSessionExpiredHandler(null);
     };
   },[]);
+
   const handleLogin = async () => {
     if (!username.trim() || !password) {
       Alert.alert(
@@ -140,39 +174,57 @@ export default function App() {
     try {
       setLoading(true);
 
-      console.log('[LOGIN] Step 1: Sending login request');
-
       const data = await login(
         username.trim(),
         password
       );
-
-      console.log('[LOGIN] Step 2: Login response received', {
-        hasAccess: Boolean(data?.access),
-        hasRefresh: Boolean(data?.refresh),
-      });
-
-      console.log('[LOGIN] Step 3: Saving tokens');
 
       await saveTokens(
         data.access,
         data.refresh
       );
 
-      console.log('[LOGIN] Step 4: Tokens saved');
+      // Credentials are accepted and tokens are saved.
+      setIsAuthenticated(true);
+      setDeviceStatus('pending');
 
-      Alert.alert(
-        'Login successful',
-        'Authentication completed successfully.'
+      try {
+        await registerNiraDevice();
+
+        setDeviceStatus('verified');
+
+        Alert.alert(
+          'Login successful',
+          'Your account and device have been verified.'
+        );
+      } catch (registrationError) {
+        console.log(
+          '[DEVICE REGISTRATION ERROR]',
+          registrationError?.message
+        );
+
+        const rejected = registrationError?.status === 403;
+
+        setDeviceStatus(
+          rejected ? 'rejected' : 'pending'
+        );
+
+        Alert.alert(
+          rejected ? 'Device verification rejected' : 'Login successful',
+          rejected
+            ? 'Your account is authenticated, but this device was rejected. Protected actions must remain disabled.'
+            : 'Your account is authenticated, but device verification is pending. Protected actions must remain disabled.'
+        );
+      }
+    } catch (error) {
+      console.log(
+        '[LOGIN ERROR]',
+        error?.message || String(error)
       );
 
-      setIsAuthenticated(true);
-    } catch (error) {
-      console.log('[LOGIN Error DETAILS]', error?.message || String(error));
       Alert.alert(
         'Login failed',
-        error?.message ||
-          'Unable to sign in. Please try again.'
+        error?.message || 'Unable to sign in. Please try again.'
       );
     } finally {
       setLoading(false);
@@ -230,10 +282,12 @@ export default function App() {
                 {(props) => (
                   <HomeScreen
                     {...props}
+                    deviceStatus={deviceStatus}
                     onLogout={async () => {
                       try {
                         await clearTokens();
                         setIsAuthenticated(false);
+                        setDeviceStatus('pending');
                       } catch (error) {
                         Alert.alert(
                           'Logout failed',

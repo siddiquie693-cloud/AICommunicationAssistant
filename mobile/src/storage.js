@@ -1,5 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 
+import { generateNiraDeviceId } from './native/niraNative';
+
 const ACCESS_TOKEN_KEY = 'access_token';
 const REFRESH_TOKEN_KEY = 'refresh_token';
 
@@ -67,4 +69,31 @@ export async function clearTokens() {
       REFRESH_TOKEN_KEY
     ),
   ]);
+}
+
+const DEVICE_ID_KEY = 'nira_device_id';
+
+export async function getOrCreateDeviceId() {
+  let deviceId = await SecureStore.getItemAsync(
+    DEVICE_ID_KEY,
+    SECURE_STORE_OPTIONS
+  );
+
+  if (deviceId) {
+    return deviceId;
+  }
+
+  deviceId = await generateNiraDeviceId();
+
+  if (typeof deviceId !== 'string' || !deviceId.trim()) {
+    throw new Error('Unable to generate a valid NIRA device ID.');
+  }
+
+  await SecureStore.setItemAsync(
+    DEVICE_ID_KEY,
+    deviceId,
+    SECURE_STORE_OPTIONS
+  );
+
+  return deviceId;
 }

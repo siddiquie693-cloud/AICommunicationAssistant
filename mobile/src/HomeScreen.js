@@ -63,9 +63,12 @@ import {
   controlNiraMedia,
 } from './native/niraNative';
 
+import { requireVerifiedDevice as checkDeviceVerification } from './deviceActionGuard';
+
 export default function HomeScreen({ 
   onLogout,
   onOpenNIRAPersonalProfile,
+  deviceStatus = 'pending',
 
  }) {
   const {width} = useWindowDimensions();
@@ -1007,7 +1010,13 @@ export default function HomeScreen({
     handleRestore(conversation);
   };
 
+  const requireVerifiedDevice = () => {
+    return checkDeviceVerification(deviceStatus);
+  };
+
   const handleOpenCamera = () => {
+    if (!requireVerifiedDevice()) return;
+
     Alert.alert(
       'Open Camera',
       'Do you want NIRA to open your phone camera?',
@@ -1019,6 +1028,8 @@ export default function HomeScreen({
         {
           text: 'Open Camera',
           onPress: async () => {
+            if (!requireVerifiedDevice()) return;
+
             try {
               const result = await openNiraCamera(
                 `camera-${Date.now()}`,
@@ -1045,6 +1056,8 @@ export default function HomeScreen({
   };
 
   const handleSetAlarm = () => {
+    if (!requireVerifiedDevice()) return;
+
     const hour = Number(alarmHour);
     const minute = Number(alarmMinute);
 
@@ -1068,6 +1081,8 @@ export default function HomeScreen({
         {
           text: 'Set Alarm',
           onPress: async () => {
+            if (!requireVerifiedDevice()) return;
+
             setIsSettingAlarm(true);
 
             try {
@@ -1095,6 +1110,8 @@ export default function HomeScreen({
   };
   
   const handleSetTimer = () => {
+    if (!requireVerifiedDevice()) return;
+
     const minutes = Number(timerMinutes);
 
     if (
@@ -1119,6 +1136,8 @@ export default function HomeScreen({
         {
           text: 'Start Timer',
           onPress: async () => {
+            if (!requireVerifiedDevice()) return;
+
             setIsSettingTimer(true);
 
             try {
@@ -1145,6 +1164,8 @@ export default function HomeScreen({
   };
 
   const handleCreateReminder = () => {
+    if (!requireVerifiedDevice()) return;
+
     if (!reminderTitle.trim()) {
       Alert.alert('Reminder required', 'Enter a reminder title.');
       return;
@@ -1174,6 +1195,8 @@ export default function HomeScreen({
         {
           text: 'Continue',
           onPress: async () => {
+            if (!requireVerifiedDevice()) return;
+
             setIsCreatingReminder(true);
 
             try {
@@ -1202,6 +1225,8 @@ export default function HomeScreen({
   };
 
   const handleMediaCommand = async (command) => {
+    if (!requireVerifiedDevice()) return;
+
     try {
       const result = await controlNiraMedia(
         command,
@@ -1219,6 +1244,8 @@ export default function HomeScreen({
   };
 
   const handlePlanNavigation = async () => {
+    if (!requireVerifiedDevice()) return;
+
     const destination = navigationDestination.trim();
 
     if (!destination) {
@@ -1276,6 +1303,7 @@ export default function HomeScreen({
           {
             text: 'Start Navigation',
             onPress: async () => {
+              if (!requireVerifiedDevice()) return;
               try {
                 const result = await startNiraNavigation(
                   Number(route.destinationLatitude),

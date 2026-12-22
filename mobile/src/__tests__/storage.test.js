@@ -6,7 +6,13 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: jest.fn(),
 }));
 
+jest.mock('../native/niraNative', () => ({
+  generateNiraDeviceId: jest.fn(),
+}));
+
 import * as SecureStore from 'expo-secure-store';
+
+import { generateNiraDeviceId } from '../native/niraNative';
 
 import {
   saveTokens,
@@ -14,6 +20,7 @@ import {
   getRefreshToken,
   hasAccessToken,
   clearTokens,
+  getOrCreateDeviceId,
 } from '../storage';
 
 describe('Secure token storage', () => {
@@ -23,6 +30,37 @@ describe('Secure token storage', () => {
     SecureStore.getItemAsync.mockResolvedValue(null);
     SecureStore.deleteItemAsync.mockResolvedValue();
   });
+
+  test('generates and securely saves a device ID when none exists', async () => {
+    generateNiraDeviceId.mockResolvedValue('device-uuid-123');
+
+    await expect(getOrCreateDeviceId()).resolves.toBe('device-uuid-123');
+
+    expect(generateNiraDeviceId).toHaveBeenCalledTimes(1);
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+      'nira_device_id',
+      'device-uuid-123',
+      { keychainAccessible: 'AFTER_FIRST_UNLOCK' }
+    );
+  });
+
+  test('reuses an existing device ID without generating another', async () => {
+    SecureStore.getItemAsync.mockResolvedValue('existing-device-id');
+
+    await expect(getOrCreateDeviceId()).resolves.toBe('existing-device-id');
+
+    expect(generateNiraDeviceId).not.toHaveBeenCalled();
+    expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+  });
+
+test('rejects an invalid generated device ID', async () => {
+  generateNiraDeviceId.mockResolvedValue('');
+
+  await expect(getOrCreateDeviceId())
+    .rejects.toThrow('Unable to generate a valid NIRA device ID.');
+
+  expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+});
 
   test('saves access and refresh tokens securely', async () => {
     await saveTokens('access-123', 'refresh-456');
