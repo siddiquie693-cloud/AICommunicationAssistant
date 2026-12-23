@@ -3906,5 +3906,96 @@ class NIRABrainTests(TestCase):
             NIRABrain._resolve_action_result_references(
                 action,
                 action_outputs,
-            )          
-                
+            )  
+
+    def test_nira_brain_does_not_pass_output_from_failed_action(self):
+        ai_service = Mock()
+        intent_engine = Mock(spec=IntentEngine)
+
+        intent_engine.detect_multiple_with_validation.return_value = (
+            Mock(
+                is_valid=True,
+                intent=Intent(
+                    name="open_app",
+                    parameters={"app": "WhatsApp"},
+                ),
+                errors=(),
+            ),
+            Mock(
+                is_valid=True,
+                intent=Intent(
+                    name="navigate",
+                    parameters={"location": "Bhopal"},
+                ),
+                errors=(),
+            ),
+        )
+
+        context_engine = Mock()
+        context_engine.build.return_value = Context(
+            profile={"preferred_language": "en"}
+        )
+
+        action_planner = Mock(spec=ActionPlanner)
+        action_planner.plan_multiple.return_value = ActionPlan(
+            actions=[
+                PlannedAction(
+                    name="open_app",
+                    parameters={"app": "WhatsApp"},
+                    action_id="action_1",
+                ),
+                PlannedAction(
+                    name="navigate",
+                    parameters={"location": "Bhopal"},
+                    action_id="action_2",
+                    depends_on=("action_1",),
+                    result_references={
+                        "location": ActionResultReference(
+                            source_action_id="action_1",
+                            output_key="location",
+                        )
+                    },
+                ),
+            ],
+        )
+
+        safety_engine = Mock()
+        safety_engine.evaluate.return_value = SafetyResult(
+            decision=SafetyDecision.ALLOW,
+            reason="Action is safe.",
+        )
+
+        android_engine = Mock()
+        android_engine.execute.return_value = AndroidActionResult(
+            success=False,
+            action_name="open_app",
+            message="Failed to open WhatsApp.",
+            data={"location": "Indore"},
+        )
+
+        brain = NIRABrain(
+            ai_service,
+            intent_engine=intent_engine,
+            context_engine=context_engine,
+            action_planner=action_planner,
+            safety_engine=safety_engine,
+            android_action_engine=android_engine,
+        )
+
+        result = brain.process(
+            BrainRequest(
+                text="Open WhatsApp, then navigate to Bhopal",
+            )
+        )
+
+        self.assertEqual(len(result.action_results), 1)
+        self.assertFalse(result.action_results[0].success)
+
+        android_engine.execute.assert_called_once()
+        safety_engine.evaluate.assert_called_once()
+
+        self.assertEqual(
+            [item.status for item in result.action_progress],
+            ["failed", "skipped"],
+        )               
+                    
