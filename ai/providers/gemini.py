@@ -158,10 +158,9 @@ class GeminiProvider(AIProvider):
 
         return types.GenerateContentConfig(
             system_instruction=system_prompt,
-            temperature=self.temperature,
             max_output_tokens=self.max_tokens,
             thinking_config=types.ThinkingConfig(
-                thinking_budget=self.thinking_budget,
+                thinking_level=types.ThinkingLevel.LOW,
             ),
         )
 
