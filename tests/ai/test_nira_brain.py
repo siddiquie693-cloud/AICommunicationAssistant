@@ -3418,7 +3418,16 @@ class NIRABrainTests(TestCase):
                 ("action_2", "success"),
             ],
         )
-
+        self.assertEqual(
+            [
+                (item.action_id, item.action_name, item.status)
+                for item in result.action_verifications
+            ],
+            [
+                ("action_1", "open_app", "unverified"),
+                ("action_2", "navigate", "unverified"),
+            ],
+        )
 
     def test_nira_brain_stops_dependent_actions_when_first_action_fails(self):
         ai_service = Mock()
@@ -3511,6 +3520,17 @@ class NIRABrainTests(TestCase):
                 ("action_2", "pending"),
                 ("action_2", "skipped"),
             ],
+        )
+        self.assertEqual(len(result.action_verifications), 1)
+
+        self.assertEqual(
+            result.action_verifications[0].action_id,
+            "action_1",
+        )
+
+        self.assertEqual(
+            result.action_verifications[0].status,
+            "failed",
         )
 
 

@@ -96,6 +96,42 @@ class ActionProgress:
 
         if not isinstance(self.message, str):
             raise TypeError("message must be a string.")
+        
+@dataclass(frozen=True)
+class ActionVerification:
+    action_id: str
+    action_name: str
+    status: str
+    message: str = ""
+
+    VALID_STATUSES = {
+        "verified",
+        "unverified",
+        "failed",
+    }
+
+    def __post_init__(self):
+        if (
+            not isinstance(self.action_id, str)
+            or not self.action_id.strip()
+        ):
+            raise ValueError(
+                "action_id must be a non-empty string."
+            )
+
+        if (
+            not isinstance(self.action_name, str)
+            or not self.action_name.strip()
+        ):
+            raise ValueError(
+                "action_name must be a non-empty string."
+            )
+
+        if self.status not in self.VALID_STATUSES:
+            raise ValueError("Invalid verification status.")
+
+        if not isinstance(self.message, str):
+            raise TypeError("message must be a string.")        
 
 @dataclass(frozen=True)
 class BrainPipelineResult:
@@ -116,5 +152,8 @@ class BrainPipelineResult:
         default_factory=list
     )
     action_progress_history: list[ActionProgress] = field(
+        default_factory=list
+    )
+    action_verifications: list[ActionVerification] = field(
         default_factory=list
     )

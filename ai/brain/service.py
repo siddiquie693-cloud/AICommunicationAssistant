@@ -30,6 +30,7 @@ from ai.android.registry_types import ActionDefinition
 from ai.safety.types import SafetyLevel
 
 import re
+from ai.brain.verification import ActionCompletionVerifier
 
 class NIRABrain:
     """
@@ -61,6 +62,7 @@ class NIRABrain:
         self._register_default_actions()
         self.safety_engine = safety_engine
         self.android_action_engine = android_action_engine
+        self.action_completion_verifier = ActionCompletionVerifier()
         self.confirmation_store = confirmation_store
         self.person_identity_resolver = (
             person_identity_resolver
@@ -387,6 +389,7 @@ class NIRABrain:
         pending_confirmations = []
         action_progress = []
         action_progress_history = []
+        action_verifications = []
         errors = []
         action_status = {}
         action_outputs = {}
@@ -412,7 +415,7 @@ class NIRABrain:
                     action_progress[index] = progress
                     break
             else:
-                
+
                 action_progress.append(progress)
 
         for action_index, action in enumerate(action_plan.actions):
@@ -564,6 +567,12 @@ class NIRABrain:
             action_results.append(result)
             action_status[action.action_id] = result.success
 
+            verification = self.action_completion_verifier.verify(
+                action_id=action.action_id,
+                result=result,
+            )
+            action_verifications.append(verification)
+
             if result.success and isinstance(result.data, dict):
                 action_outputs[action.action_id] = dict(result.data)
 
@@ -590,6 +599,7 @@ class NIRABrain:
             pending_confirmations=pending_confirmations,
             action_progress=action_progress,
             action_progress_history=action_progress_history,
+            action_verifications=action_verifications,
         )
 
     def process(
