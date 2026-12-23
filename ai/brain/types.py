@@ -115,3 +115,6 @@ class BrainPipelineResult:
     action_progress: list[ActionProgress] = field(
         default_factory=list
     )
+    action_progress_history: list[ActionProgress] = field(
+        default_factory=list
+    )

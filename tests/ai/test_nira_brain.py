@@ -3395,12 +3395,30 @@ class NIRABrainTests(TestCase):
             ["open_app", "navigate"],
         )
         self.assertEqual(android_engine.execute.call_count, 2)
+
         second_request = android_engine.execute.call_args_list[1].args[0]
+        self.assertEqual(second_request.parameters["location"], "Indore")
 
         self.assertEqual(
-            second_request.parameters["location"],
-            "Indore",
-        )  
+            [item.status for item in result.action_progress],
+            ["success", "success"],
+        )
+
+        self.assertEqual(
+            [
+                (item.action_id, item.status)
+                for item in result.action_progress_history
+            ],
+            [
+                ("action_1", "pending"),
+                ("action_1", "running"),
+                ("action_1", "success"),
+                ("action_2", "pending"),
+                ("action_2", "running"),
+                ("action_2", "success"),
+            ],
+        )
+
 
     def test_nira_brain_stops_dependent_actions_when_first_action_fails(self):
         ai_service = Mock()
@@ -3481,6 +3499,21 @@ class NIRABrainTests(TestCase):
             ["action_1", "action_2"],
         )
 
+        self.assertEqual(
+            [
+                (item.action_id, item.status)
+                for item in result.action_progress_history
+            ],
+            [
+                ("action_1", "pending"),
+                ("action_1", "running"),
+                ("action_1", "failed"),
+                ("action_2", "pending"),
+                ("action_2", "skipped"),
+            ],
+        )
+
+
     def test_nira_brain_stops_dependent_actions_when_first_action_is_denied(self):
         ai_service = Mock()
         intent_engine = Mock(spec=IntentEngine)
@@ -3554,6 +3587,21 @@ class NIRABrainTests(TestCase):
             [item.action_id for item in result.action_progress],
             ["action_1", "action_2"],
         )
+
+        self.assertEqual(
+            [
+                (item.action_id, item.status)
+                for item in result.action_progress_history
+            ],
+            [
+                ("action_1", "pending"),
+                ("action_1", "running"),
+                ("action_1", "denied"),
+                ("action_2", "pending"),
+                ("action_2", "skipped"),
+            ],
+        )
+
 
     def test_nira_brain_stops_dependent_actions_when_first_action_requires_confirmation(self):
         ai_service = Mock()
@@ -3634,6 +3682,20 @@ class NIRABrainTests(TestCase):
         self.assertEqual(
             [item.action_id for item in result.action_progress],
             ["action_1", "action_2"],
+        )
+
+        self.assertEqual(
+            [
+                (item.action_id, item.status)
+                for item in result.action_progress_history
+            ],
+            [
+                ("action_1", "pending"),
+                ("action_1", "running"),
+                ("action_1", "awaiting_confirmation"),
+                ("action_2", "pending"),
+                ("action_2", "skipped"),
+            ],
         )
 
     def test_nira_brain_allows_independent_action_after_failure(self):

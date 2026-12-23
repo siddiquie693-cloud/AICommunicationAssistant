@@ -323,6 +323,7 @@ class NIRABrain:
         person,
         conversation,
     ):
+        
         validation_results = (
             self.intent_engine.detect_multiple_with_validation(
                 request,
@@ -385,25 +386,65 @@ class NIRABrain:
         action_results = []
         pending_confirmations = []
         action_progress = []
+        action_progress_history = []
         errors = []
         action_status = {}
         action_outputs = {}
 
+
+        def update_progress(
+            action_id,
+            action_name,
+            status,
+            message="",
+        ):
+            progress = ActionProgress(
+                action_id=action_id,
+                action_name=action_name,
+                status=status,
+                message=message,
+            )
+
+            action_progress_history.append(progress)
+
+            for index, existing in enumerate(action_progress):
+                if existing.action_id == action_id:
+                    action_progress[index] = progress
+                    break
+            else:
+                
+                action_progress.append(progress)
+
         for action_index, action in enumerate(action_plan.actions):
+
+            update_progress(
+                action.action_id,
+                action.name,
+                "pending",
+                "Action is waiting to execute.",
+            )
+
             if any(
                 action_status.get(dependency) is not True
                 for dependency in action.depends_on
             ):
                 action_status[action.action_id] = False
-                action_progress.append(
-                    ActionProgress(
-                        action_id=action.action_id,
-                        action_name=action.name,
-                        status="skipped",
-                        message="A required dependency did not succeed.",
-                    )
+
+                update_progress(
+                    action.action_id,
+                    action.name,
+                    "skipped",
+                    "A required dependency did not succeed.",
                 )
                 continue
+
+            update_progress(
+                action.action_id,
+                action.name,
+                "running",
+                "Action execution has started.",
+            )
+
             try:
                 resolved_parameters = (
                     self._resolve_action_result_references(
@@ -414,16 +455,15 @@ class NIRABrain:
             except (TypeError, ValueError) as error:
                 errors.append(str(error))
                 action_status[action.action_id] = False
-                action_progress.append(
-                    ActionProgress(
-                        action_id=action.action_id,
-                        action_name=action.name,
-                        status="failed",
-                        message=str(error),
-                    )
+
+                update_progress(
+                    action.action_id,
+                    action.name,
+                    "failed",
+                    str(error),
                 )
                 continue
-
+                
             registry_result = self.action_registry.validate(
                 action.name,
                 resolved_parameters,
@@ -432,13 +472,12 @@ class NIRABrain:
             if not registry_result.is_valid:
                 errors.extend(registry_result.errors)
                 action_status[action.action_id] = False
-                action_progress.append(
-                    ActionProgress(
-                        action_id=action.action_id,
-                        action_name=action.name,
-                        status="failed",
-                        message="; ".join(registry_result.errors),
-                    )
+
+                update_progress(
+                    action.action_id,
+                    action.name,
+                    "failed",
+                    "; ".join(registry_result.errors),
                 )
                 continue
             
@@ -480,35 +519,39 @@ class NIRABrain:
                 pending_confirmations.append(confirmation)
                 action_status[action.action_id] = False
 
-                action_progress.append(
-                    ActionProgress(
-                        action_id=action.action_id,
-                        action_name=action.name,
-                        status="awaiting_confirmation",
-                        message=safety_result.reason,
-                    )
+                update_progress(
+                    action.action_id,
+                    action.name,
+                    "awaiting_confirmation",
+                    safety_result.reason,
                 )
+
                 for remaining_action in action_plan.actions[action_index + 1:]:
                     action_status[remaining_action.action_id] = False
-                    action_progress.append(
-                        ActionProgress(
-                            action_id=remaining_action.action_id,
-                            action_name=remaining_action.name,
-                            status="skipped",
-                            message="Execution paused while awaiting user confirmation.",
-                        )
+
+                    update_progress(
+                        remaining_action.action_id,
+                        remaining_action.name,
+                        "pending",
+                        "waiting for the preceding action.",
+                    )
+
+                    update_progress(
+                        remaining_action.action_id,
+                        remaining_action.name,
+                        "skipped",
+                        "Execution paused while awaiting user confirmation.",
                     )
                 break
 
             if decision != "allow":
                 action_status[action.action_id] = False
-                action_progress.append(
-                    ActionProgress(
-                        action_id=action.action_id,
-                        action_name=action.name,
-                        status="denied",
-                        message=safety_result.reason,
-                    )
+
+                update_progress(
+                    action.action_id,
+                    action.name,
+                    "denied",
+                    safety_result.reason,
                 )
                 continue
 
@@ -524,17 +567,12 @@ class NIRABrain:
             if result.success and isinstance(result.data, dict):
                 action_outputs[action.action_id] = dict(result.data)
 
-            action_progress.append(
-                ActionProgress(
-                    action_id=action.action_id,
-                    action_name=action.name,
-                    status="success" if result.success else "failed",
-                    message=result.message,
-                )
+            update_progress(
+                action.action_id,
+                action.name,
+                "success" if result.success else "failed",
+                result.message,
             )
-
-            if not result.success:
-                continue
 
         if errors:
             action_plan = replace(
@@ -551,6 +589,7 @@ class NIRABrain:
             validation_result=tuple(validation_results),
             pending_confirmations=pending_confirmations,
             action_progress=action_progress,
+            action_progress_history=action_progress_history,
         )
 
     def process(
