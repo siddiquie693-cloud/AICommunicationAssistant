@@ -20,7 +20,13 @@ from ai.android.types import AndroidActionResult, AndroidActionRequest
 from ai.intent.types import Intent
 from ai.intent.detector import BasicIntentDetector
 from ai.intent.service import IntentEngine
-from ai.planner.types import ActionPlan, PlannedAction
+from ai.planner.types import (
+    ActionPlan, 
+    ActionResultReference,
+    PlannedAction,
+)
+from dataclasses import replace
+
 from ai.safety.types import (
     SafetyDecision,
     SafetyLevel,
@@ -30,6 +36,9 @@ from ai.safety.types import (
 from ai.brain.types import PendingActionConfirmation
 from confirmations.models import PendingConfirmation
 from confirmations.store import ConfirmationStore
+
+from ai.intent.service import IntentEngine
+from ai.planner.service import ActionPlanner
 
 class NIRABrainTests(TestCase):
 
@@ -3294,4 +3303,608 @@ class NIRABrainTests(TestCase):
         self.assertIn("not found", result.message.lower())
         android_engine.execute.assert_not_called()
         safety_engine.evaluate.assert_not_called()
-  
+
+    def test_nira_brain_executes_multiple_actions_in_order(self):
+        ai_service = Mock()
+        intent_engine = Mock(spec=IntentEngine)
+        intent_engine.detect_multiple_with_validation.return_value = (
+            Mock(
+                is_valid=True,
+                intent=Intent(
+                    name="open_app",
+                    parameters={"app": "WhatsApp"},
+                ),
+                errors=(),
+            ),
+            Mock(
+                is_valid=True,
+                intent=Intent(
+                    name="navigate",
+                    parameters={"location": "Bhopal"},
+                ),
+                errors=(),
+            ),
+        )
+
+        context_engine = Mock()
+        context = Context(profile={"preferred_language": "en"})
+        context_engine.build.return_value = context
+
+        action_planner = Mock(spec=ActionPlanner)
+        action_planner.plan_multiple.return_value = ActionPlan(
+            actions=[
+                PlannedAction(
+                    name="open_app",
+                    parameters={"app": "WhatsApp"},
+                    action_id="action_1",
+                ),
+                PlannedAction(
+                    name="navigate",
+                    parameters={"location": "Bhopal"},
+                    action_id="action_2",
+                    depends_on=("action_1",),
+                    result_references={
+                        "location": ActionResultReference(
+                            source_action_id="action_1",
+                            output_key="location",
+                        )
+                    },
+                ),
+            ],
+        )
+
+        safety_engine = Mock()
+        safety_engine.evaluate.return_value = SafetyResult(
+            decision=SafetyDecision.ALLOW,
+            reason="Action is safe.",
+        )
+
+        android_engine = Mock()
+        android_engine.execute.side_effect = [
+            AndroidActionResult(
+                success=True,
+                action_name="open_app",
+                message="WhatsApp opened.",
+                data={"location": "Indore"},
+            ),
+            AndroidActionResult(
+                success=True,
+                action_name="navigate",
+                message="Navigation started.",
+            ),
+        ]
+
+        brain = NIRABrain(
+            ai_service,
+            intent_engine=intent_engine,
+            context_engine=context_engine,
+            action_planner=action_planner,
+            safety_engine=safety_engine,
+            android_action_engine=android_engine,
+        )
+
+        result = brain.process(
+            BrainRequest(
+                text="Open WhatsApp, then navigate to Bhopal",
+            )
+        )
+
+        self.assertEqual(len(result.action_results), 2)
+        self.assertEqual(
+            [item.action_name for item in result.action_results],
+            ["open_app", "navigate"],
+        )
+        self.assertEqual(android_engine.execute.call_count, 2)
+        second_request = android_engine.execute.call_args_list[1].args[0]
+
+        self.assertEqual(
+            second_request.parameters["location"],
+            "Indore",
+        )  
+
+    def test_nira_brain_stops_dependent_actions_when_first_action_fails(self):
+        ai_service = Mock()
+        intent_engine = Mock(spec=IntentEngine)
+        intent_engine.detect_multiple_with_validation.return_value = (
+            Mock(
+                is_valid=True,
+                intent=Intent(name="open_app", parameters={"app": "WhatsApp"}),
+                errors=(),
+            ),
+            Mock(
+                is_valid=True,
+                intent=Intent(name="navigate", parameters={"location": "Bhopal"}),
+                errors=(),
+            ),
+        )
+
+        context_engine = Mock()
+        context_engine.build.return_value = Context(
+            profile={"preferred_language": "en"}
+        )
+
+        action_planner = Mock(spec=ActionPlanner)
+        action_planner.plan_multiple.return_value = ActionPlan(
+            actions=[
+                PlannedAction(
+                    name="open_app",
+                    parameters={"app": "WhatsApp"},
+                    action_id="action_1",
+                ),
+                PlannedAction(
+                    name="navigate",
+                    parameters={"location": "Bhopal"},
+                    action_id="action_2",
+                    depends_on=("action_1",),
+                ),
+            ],
+        )
+
+        safety_engine = Mock()
+        safety_engine.evaluate.return_value = SafetyResult(
+            decision=SafetyDecision.ALLOW,
+            reason="Action is safe.",
+        )
+
+        android_engine = Mock()
+        android_engine.execute.return_value = AndroidActionResult(
+            success=False,
+            action_name="open_app",
+            message="Failed to open WhatsApp.",
+        )
+
+        brain = NIRABrain(
+            ai_service,
+            intent_engine=intent_engine,
+            context_engine=context_engine,
+            action_planner=action_planner,
+            safety_engine=safety_engine,
+            android_action_engine=android_engine,
+        )
+
+        result = brain.process(
+            BrainRequest(
+                text="Open WhatsApp, then navigate to Bhopal",
+            )
+        )
+
+        self.assertEqual(len(result.action_results), 1)
+        self.assertFalse(result.action_results[0].success)
+        android_engine.execute.assert_called_once()
+
+        self.assertEqual(
+            [item.status for item in result.action_progress],
+            ["failed", "skipped"],
+        )
+        self.assertEqual(
+            [item.action_id for item in result.action_progress],
+            ["action_1", "action_2"],
+        )
+
+    def test_nira_brain_stops_dependent_actions_when_first_action_is_denied(self):
+        ai_service = Mock()
+        intent_engine = Mock(spec=IntentEngine)
+        intent_engine.detect_multiple_with_validation.return_value = (
+            Mock(
+                is_valid=True,
+                intent=Intent(name="open_app", parameters={"app": "WhatsApp"}),
+                errors=(),
+            ),
+            Mock(
+                is_valid=True,
+                intent=Intent(name="navigate", parameters={"location": "Bhopal"}),
+                errors=(),
+            ),
+        )
+
+        context_engine = Mock()
+        context_engine.build.return_value = Context(
+            profile={"preferred_language": "en"}
+        )
+
+        action_planner = Mock(spec=ActionPlanner)
+        action_planner.plan_multiple.return_value = ActionPlan(
+            actions=[
+                PlannedAction(
+                    name="open_app",
+                    parameters={"app": "WhatsApp"},
+                    action_id="action_1",
+                ),
+                PlannedAction(
+                    name="navigate",
+                    parameters={"location": "Bhopal"},
+                    action_id="action_2",
+                    depends_on=("action_1",),
+                ),
+            ],
+        )
+
+        safety_engine = Mock()
+        safety_engine.evaluate.return_value = SafetyResult(
+            decision=SafetyDecision.DENY,
+            reason="Action denied by safety policy.",
+        )
+
+        android_engine = Mock()
+
+        brain = NIRABrain(
+            ai_service,
+            intent_engine=intent_engine,
+            context_engine=context_engine,
+            action_planner=action_planner,
+            safety_engine=safety_engine,
+            android_action_engine=android_engine,
+        )
+
+        result = brain.process(
+            BrainRequest(
+                text="Open WhatsApp, then navigate to Bhopal",
+            )
+        )
+
+        self.assertEqual(len(result.action_results), 0)
+        android_engine.execute.assert_not_called()
+        safety_engine.evaluate.assert_called_once()
+
+        self.assertEqual(
+            [item.status for item in result.action_progress],
+            ["denied", "skipped"],
+        )
+        self.assertEqual(
+            [item.action_id for item in result.action_progress],
+            ["action_1", "action_2"],
+        )
+
+    def test_nira_brain_stops_dependent_actions_when_first_action_requires_confirmation(self):
+        ai_service = Mock()
+        intent_engine = Mock(spec=IntentEngine)
+        intent_engine.detect_multiple_with_validation.return_value = (
+            Mock(
+                is_valid=True,
+                intent=Intent(name="open_app", parameters={"app": "WhatsApp"}),
+                errors=(),
+            ),
+            Mock(
+                is_valid=True,
+                intent=Intent(name="navigate", parameters={"location": "Bhopal"}),
+                errors=(),
+            ),
+        )
+
+        context_engine = Mock()
+        context_engine.build.return_value = Context(
+            profile={"preferred_language": "en"}
+        )
+
+        action_planner = Mock(spec=ActionPlanner)
+        action_planner.plan_multiple.return_value = ActionPlan(
+            actions=[
+                PlannedAction(
+                    name="open_app",
+                    parameters={"app": "WhatsApp"},
+                    action_id="action_1",
+                ),
+                PlannedAction(
+                    name="navigate",
+                    parameters={"location": "Bhopal"},
+                    action_id="action_2",
+                    depends_on=("action_1",),
+                ),
+            ],
+        )
+
+        safety_engine = Mock()
+        safety_engine.evaluate.return_value = SafetyResult(
+            decision=SafetyDecision.CONFIRM,
+            reason="User confirmation required.",
+        )
+
+        android_engine = Mock()
+        confirmation_store = Mock()
+
+        user = Mock()
+        user.is_authenticated = True
+
+        brain = NIRABrain(
+            ai_service,
+            intent_engine=intent_engine,
+            context_engine=context_engine,
+            action_planner=action_planner,
+            safety_engine=safety_engine,
+            android_action_engine=android_engine,
+            confirmation_store=confirmation_store,
+        )
+
+        result = brain.process(
+            BrainRequest(
+                text="Open WhatsApp, then navigate to Bhopal",
+            ),
+            user=user,
+        )
+
+        self.assertEqual(len(result.action_results), 0)
+        self.assertEqual(len(result.pending_confirmations), 1)
+        confirmation_store.create_pending.assert_called_once()
+        android_engine.execute.assert_not_called()
+
+        self.assertEqual(
+            [item.status for item in result.action_progress],
+            ["awaiting_confirmation", "skipped"],
+        )
+        self.assertEqual(
+            [item.action_id for item in result.action_progress],
+            ["action_1", "action_2"],
+        )
+
+    def test_nira_brain_allows_independent_action_after_failure(self):
+        ai_service = Mock()
+        intent_engine = Mock(spec=IntentEngine)
+        intent_engine.detect_multiple_with_validation.return_value = (
+            Mock(
+                is_valid=True,
+                intent=Intent(name="open_app", parameters={"app": "WhatsApp"}),
+                errors=(),
+            ),
+            Mock(
+                is_valid=True,
+                intent=Intent(name="open_app", parameters={"app": "Calculator"}),
+                errors=(),
+            ),
+        )
+
+        context_engine = Mock()
+        context_engine.build.return_value = Context(
+            profile={"preferred_language": "en"}
+        )
+
+        action_planner = Mock(spec=ActionPlanner)
+        action_planner.plan_multiple.return_value = ActionPlan(
+            actions=[
+                PlannedAction(
+                    name="open_app",
+                    parameters={"app": "WhatsApp"},
+                    action_id="action_1",
+                ),
+                PlannedAction(
+                    name="open_app",
+                    parameters={"app": "Calculator"},
+                    action_id="action_2",
+                ),
+            ],
+        )
+
+        safety_engine = Mock()
+        safety_engine.evaluate.return_value = SafetyResult(
+            decision=SafetyDecision.ALLOW,
+            reason="Action is safe.",
+        )
+
+        android_engine = Mock()
+        android_engine.execute.side_effect = [
+            AndroidActionResult(
+                success=False,
+                action_name="open_app",
+                message="WhatsApp failed.",
+            ),
+            AndroidActionResult(
+                success=True,
+                action_name="open_app",
+                message="Calculator opened.",
+            ),
+        ]
+
+        brain = NIRABrain(
+            ai_service,
+            intent_engine=intent_engine,
+            context_engine=context_engine,
+            action_planner=action_planner,
+            safety_engine=safety_engine,
+            android_action_engine=android_engine,
+        )
+
+        result = brain.process(
+            BrainRequest(text="Open WhatsApp and open Calculator")
+        )
+
+        self.assertEqual(len(result.action_results), 2)
+        self.assertFalse(result.action_results[0].success)
+        self.assertTrue(result.action_results[1].success)
+        self.assertEqual(android_engine.execute.call_count, 2)
+
+        self.assertEqual(
+            [item.status for item in result.action_progress],
+            ["failed", "success"],
+        )
+        self.assertEqual(
+            [item.action_id for item in result.action_progress],
+            ["action_1", "action_2"],
+        )
+
+    def test_nira_brain_rejects_missing_action_result_key(self):
+        action = PlannedAction(
+            name="navigate",
+            parameters={"location": "Bhopal"},
+            action_id="action_2",
+            depends_on=("action_1",),
+            result_references={
+                "location": ActionResultReference(
+                    source_action_id="action_1",
+                    output_key="location",
+                )
+            },
+        )
+
+        action_outputs = {
+            "action_1": {
+                "contact_name": "Rahul",
+            }
+        }
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "Output key not found: location.",
+        ):
+            NIRABrain._resolve_action_result_references(
+                action,
+                action_outputs,
+            )   
+
+    def test_nira_brain_rejects_missing_source_action_output(self):
+        action = PlannedAction(
+            name="navigate",
+            parameters={"location": "Bhopal"},
+            action_id="action_2",
+            depends_on=("action_1",),
+            result_references={
+                "location": ActionResultReference(
+                    source_action_id="action_1",
+                    output_key="location",
+                )
+            },
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "No successful output found for action_1.",
+        ):
+            NIRABrain._resolve_action_result_references(
+                action,
+                {},
+            )    
+
+    def test_nira_brain_rejects_undeclared_result_dependency(self):
+        action = PlannedAction(
+            name="navigate",
+            parameters={"location": "Bhopal"},
+            action_id="action_2",
+            depends_on=("action_3",),
+            result_references={
+                "location": ActionResultReference(
+                    source_action_id="action_1",
+                    output_key="location",
+                )
+            },
+        )
+
+        action_outputs = {
+            "action_1": {"location": "Indore"},
+        }
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "Referenced action must be a declared dependency.",
+        ):
+            NIRABrain._resolve_action_result_references(
+                action,
+                action_outputs,
+            )         
+
+    def test_nira_brain_rejects_invalid_result_reference_type(self):
+        action = PlannedAction(
+            name="navigate",
+            parameters={"location": "Bhopal"},
+            action_id="action_2",
+            depends_on=("action_1",),
+            result_references={
+                "location": "action_1.location",
+            },
+        )
+
+        action_outputs = {
+            "action_1": {"location": "Indore"},
+        }
+
+        with self.assertRaisesRegex(
+            TypeError,
+            "Each result reference must be an ActionResultReference.",
+        ):
+            NIRABrain._resolve_action_result_references(
+                action,
+                action_outputs,
+            )   
+
+    def test_nira_brain_validates_resolved_parameters_before_safety(self):
+        action = PlannedAction(
+            name="navigate",
+            parameters={"location": "Bhopal"},
+            action_id="action_2",
+            depends_on=("action_1",),
+            result_references={
+                "location": ActionResultReference(
+                    source_action_id="action_1",
+                    output_key="location",
+                )
+            },
+        )
+
+        action_outputs = {
+            "action_1": {"location": "Indore"},
+        }
+
+        resolved_parameters = NIRABrain._resolve_action_result_references(
+            action,
+            action_outputs,
+        )
+
+        self.assertEqual(
+            resolved_parameters,
+            {"location": "Indore"},
+        )
+
+        brain = NIRABrain(Mock())
+
+        registry_spy = Mock(wraps=brain.action_registry.validate)
+        brain.action_registry.validate = registry_spy
+
+        registry_result = brain.action_registry.validate(
+            action.name,
+            resolved_parameters,
+        )
+
+        self.assertTrue(registry_result.is_valid)
+
+        registry_spy.assert_called_once_with(
+            "navigate",
+            {"location": "Indore"},
+        )
+
+        validated_action = replace(
+            action,
+            parameters=registry_result.validated_parameters,
+        )
+
+        safety_request = brain.safety_request_builder.build(
+            validated_action
+        )
+
+        self.assertEqual(
+            validated_action.parameters["location"],
+            "Indore",
+        )           
+
+    def test_nira_brain_does_not_pass_failed_action_output(self):
+        action = PlannedAction(
+            name="navigate",
+            parameters={"location": "Bhopal"},
+            action_id="action_2",
+            depends_on=("action_1",),
+            result_references={
+                "location": ActionResultReference(
+                    source_action_id="action_1",
+                    output_key="location",
+                )
+            },
+        )
+
+        # A failed action must not contribute output data.
+        action_outputs = {}
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "No successful output found for action_1.",
+        ):
+            NIRABrain._resolve_action_result_references(
+                action,
+                action_outputs,
+            )          
+                

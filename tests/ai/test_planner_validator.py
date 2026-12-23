@@ -1,7 +1,12 @@
 
 from django.test import SimpleTestCase
 
-from ai.planner.types import ActionPlan, PlannedAction
+from ai.planner.types import (
+    ActionPlan, 
+    ActionResultReference,
+    PlannedAction,
+)
+
 from ai.planner.validator import ActionPlanValidator
 
 
@@ -170,3 +175,115 @@ class ActionPlanValidatorTests(SimpleTestCase):
 
         self.assertFalse(result.is_valid)
         self.assertIn("Missing required recipient.", result.errors)
+
+    def test_valid_result_reference_is_accepted(self):
+        plan = ActionPlan(
+            actions=[
+                PlannedAction(
+                    name="resolve_contact",
+                    action_id="action_1",
+                ),
+                PlannedAction(
+                    name="navigate",
+                    action_id="action_2",
+                    depends_on=("action_1",),
+                    result_references={
+                        "location": ActionResultReference(
+                            source_action_id="action_1",
+                            output_key="location",
+                        )
+                    },
+                ),
+            ]
+        )
+
+        result = self.validator.validate(plan)
+
+        self.assertTrue(result.is_valid)
+        self.assertEqual(result.errors, ())
+
+    def test_undeclared_result_reference_dependency_is_rejected(self):
+        plan = ActionPlan(
+            actions=[
+                PlannedAction(
+                    name="resolve_contact",
+                    action_id="action_1",
+                ),
+                PlannedAction(
+                    name="open_app",
+                    action_id="action_2",
+                ),
+                PlannedAction(
+                    name="navigate",
+                    action_id="action_3",
+                    depends_on=("action_2",),
+                    result_references={
+                        "location": ActionResultReference(
+                            source_action_id="action_1",
+                            output_key="location",
+                        )
+                    },
+                ),
+            ]
+        )
+
+        result = self.validator.validate(plan)
+
+        self.assertFalse(result.is_valid)
+        self.assertTrue(
+            any(
+                "must be a declared dependency" in error
+                for error in result.errors
+            )
+        )
+
+    def test_invalid_result_reference_type_is_rejected(self):
+        plan = ActionPlan(
+            actions=[
+                PlannedAction(
+                    name="resolve_contact",
+                    action_id="action_1",
+                ),
+                PlannedAction(
+                    name="navigate",
+                    action_id="action_2",
+                    depends_on=("action_1",),
+                    result_references={
+                        "location": "action_1.location",
+                    },
+                ),
+            ]
+        )
+
+        result = self.validator.validate(plan)
+
+        self.assertFalse(result.is_valid)
+        self.assertTrue(
+            any(
+                "Invalid result reference" in error
+                for error in result.errors
+            )
+        )
+
+    def test_non_dictionary_result_references_are_rejected(self):
+        plan = ActionPlan(
+            actions=[
+                PlannedAction(
+                    name="navigate",
+                    action_id="action_1",
+                    result_references=[
+                        "invalid_reference",
+                    ],
+                ),
+            ]
+        )
+
+        result = self.validator.validate(plan)
+
+        self.assertFalse(result.is_valid)
+        self.assertTrue(
+            any(
+                "Result references must be a dictionary" in error
+                for error in result.errors
+            )
+        ) 

@@ -1,7 +1,11 @@
 
 from dataclasses import dataclass
 
-from ai.planner.types import ActionPlan, PlannedAction
+from ai.planner.types import (
+    ActionPlan,
+    ActionResultReference, 
+    PlannedAction,
+)
 
 
 @dataclass(frozen=True)
@@ -62,6 +66,35 @@ class ActionPlanValidator:
                 errors.append(
                     f"Dependencies must be a tuple at position {index}."
                 )
+            if not isinstance(action.result_references, dict):
+                errors.append(
+                    f"Result references must be a dictionary "
+                    f"at position {index}."
+                )
+                continue
+
+            for parameter, reference in action.result_references.items():
+                if not isinstance(parameter, str) or not parameter.strip():
+                    errors.append(
+                        f"Action at position {index} has an invalid "
+                        "result-reference parameter."
+                    )
+                    continue
+
+                if not isinstance(reference, ActionResultReference):
+                    errors.append(
+                        f"Invalid result reference for parameter "
+                        f"{parameter} at position {index}."
+                    )
+                    continue
+
+                if reference.source_action_id not in action.depends_on:
+                    errors.append(
+                        f"Result reference source "
+                        f"{reference.source_action_id} must be a "
+                        f"declared dependency of action "
+                        f"{action.action_id}."
+                    )
 
         for index, action in enumerate(plan.actions):
             if not isinstance(action, PlannedAction):

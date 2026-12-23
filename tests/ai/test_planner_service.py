@@ -58,6 +58,63 @@ class ActionPlannerTests(SimpleTestCase):
         with self.assertRaises(TypeError):
             engine.plan(intent)
 
+    def test_action_planner_delegates_multi_step_planning(self):
+        planner = MultiStepActionPlanner()
+        engine = ActionPlanner(planner)
+
+        intents = [
+            Intent(
+                name="open_app",
+                parameters={"app": "WhatsApp"},
+            ),
+            Intent(
+                name="navigate",
+                parameters={"location": "Bhopal"},
+            ),
+        ]
+
+        result = engine.plan_multiple(intents)
+
+        self.assertEqual(len(result.actions), 2)
+        self.assertEqual(result.actions[1].depends_on, ("action_1",))
+
+    def test_action_planner_passes_context_to_multi_step_planner(self):
+        planner = MultiStepActionPlanner()
+        engine = ActionPlanner(planner)
+
+        context = Context(person={"name": "John"})
+        intents = [
+            Intent(
+                name="send_message",
+                parameters={
+                    "recipient": "him",
+                    "request": "Hello",
+                },
+            ),
+        ]
+
+        result = engine.plan_multiple(intents, context=context)
+
+        self.assertEqual(
+            result.actions[0].parameters["recipient"],
+            "John",
+        )
+
+    def test_action_planner_rejects_invalid_multi_step_result(self):
+        planner = Mock()
+        planner.plan.return_value = "invalid plan"
+        engine = ActionPlanner(planner)
+
+        intents = [
+            Intent(
+                name="open_app",
+                parameters={"app": "WhatsApp"},
+            ),
+        ]
+
+        with self.assertRaises(TypeError):
+            engine.plan_multiple(intents)        
+
 class IntentActionPlannerTests(SimpleTestCase):
 
     def setUp(self):

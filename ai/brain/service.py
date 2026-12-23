@@ -6,12 +6,17 @@ from secrets import token_urlsafe
 from ai.android.service import AndroidActionEngine
 from ai.android.types import AndroidActionRequest
 from ai.brain.types import (
+    ActionProgress,
     BrainPipelineResult,
     BrainRequest,
     PendingActionConfirmation,
 )
 from ai.android.types import AndroidActionRequest, AndroidActionResult
-from ai.planner.types import PlannedAction
+from ai.planner.types import (
+    ActionPlan,
+    ActionResultReference,
+    PlannedAction,
+)
 
 from ai.context.service import ContextEngine
 from ai.intent.service import IntentEngine
@@ -24,6 +29,7 @@ from people.services import PersonIdentityResolver
 from ai.android.registry_types import ActionDefinition
 from ai.safety.types import SafetyLevel
 
+import re
 
 class NIRABrain:
     """
@@ -232,6 +238,321 @@ class NIRABrain:
             messages=messages,
         )
 
+    @staticmethod
+    def _is_multi_action_request(request: BrainRequest) -> bool:
+        text = request.text.strip()
+
+        action_prefixes = (
+            "open ",
+            "start ",
+            "launch ",
+            "call ",
+            "phone ",
+            "ring ",
+            "dial ",
+            "send ",
+            "message ",
+            "text ",
+            "navigate ",
+            "go to ",
+            "take me to ",
+            "directions to ",
+            "play ",
+            "remind me ",
+            "set a reminder ",
+            "create a reminder ",
+        )
+
+        parts = re.split(
+            r"\s*,?\s+(?:then|and)\s+",
+            text,
+            maxsplit=1,
+            flags=re.IGNORECASE,
+        )
+
+        if len(parts) != 2:
+            return False
+
+        return all(
+            part.strip().lower().startswith(action_prefixes)
+            for part in parts
+        )
+
+    @staticmethod
+    def _resolve_action_result_references(action, action_outputs):
+        parameters = dict(action.parameters)
+
+        if not isinstance(action.result_references, dict):
+            raise TypeError("result_references must be a dictionary.")
+
+        for parameter, reference in action.result_references.items():
+            if not isinstance(parameter, str) or not parameter.strip():
+                raise ValueError("Referenced parameter must be non-empty.")
+
+            if not isinstance(reference, ActionResultReference):
+                raise TypeError(
+                    "Each result reference must be an ActionResultReference."
+                )
+            if reference.source_action_id not in action.depends_on:
+                raise ValueError(
+                    "Referenced action must be a declared dependency."
+                )
+
+            source_output = action_outputs.get(reference.source_action_id)
+
+            if not isinstance(source_output, dict):
+                raise ValueError(
+                    f"No successful output found for "
+                    f"{reference.source_action_id}."
+                )
+
+            if reference.output_key not in source_output:
+                raise ValueError(
+                    f"Output key not found: {reference.output_key}."
+                )
+
+            parameters[parameter] = source_output[reference.output_key]
+
+        return parameters
+    
+    def _process_multiple_actions(
+        self,
+        request,
+        context,
+        user,
+        person,
+        conversation,
+    ):
+        validation_results = (
+            self.intent_engine.detect_multiple_with_validation(
+                request,
+                context=context,
+            )
+        )
+
+        if not validation_results:
+            return BrainPipelineResult(
+                intent=None,
+                context=context,
+                action_plan=None,
+                safety_results=[],
+                action_results=[],
+                validation_result=None,
+            )
+
+        intent = validation_results[0].intent
+
+        invalid_results = [
+            result for result in validation_results
+            if not result.is_valid
+        ]
+
+        if invalid_results:
+            return BrainPipelineResult(
+                intent=intent,
+                context=context,
+                action_plan=None,
+                safety_results=[],
+                action_results=[],
+                validation_result=tuple(validation_results),
+            )
+
+        if self.action_planner is None:
+            raise ValueError("Action Planner is not configured.")
+
+        if self.safety_engine is None:
+            raise ValueError("Safety Engine is not configured.")
+
+        if self.android_action_engine is None:
+            raise ValueError("Android Action Engine is not configured.")
+
+        action_plan = self.action_planner.plan_multiple(
+            [result.intent for result in validation_results],
+            context=context,
+        )
+
+        if action_plan.requires_clarification:
+            return BrainPipelineResult(
+                intent=intent,
+                context=context,
+                action_plan=action_plan,
+                safety_results=[],
+                action_results=[],
+                validation_result=tuple(validation_results),
+            )
+
+        safety_results = []
+        action_results = []
+        pending_confirmations = []
+        action_progress = []
+        errors = []
+        action_status = {}
+        action_outputs = {}
+
+        for action_index, action in enumerate(action_plan.actions):
+            if any(
+                action_status.get(dependency) is not True
+                for dependency in action.depends_on
+            ):
+                action_status[action.action_id] = False
+                action_progress.append(
+                    ActionProgress(
+                        action_id=action.action_id,
+                        action_name=action.name,
+                        status="skipped",
+                        message="A required dependency did not succeed.",
+                    )
+                )
+                continue
+            try:
+                resolved_parameters = (
+                    self._resolve_action_result_references(
+                        action,
+                        action_outputs,
+                    )
+                )
+            except (TypeError, ValueError) as error:
+                errors.append(str(error))
+                action_status[action.action_id] = False
+                action_progress.append(
+                    ActionProgress(
+                        action_id=action.action_id,
+                        action_name=action.name,
+                        status="failed",
+                        message=str(error),
+                    )
+                )
+                continue
+
+            registry_result = self.action_registry.validate(
+                action.name,
+                resolved_parameters,
+            )
+
+            if not registry_result.is_valid:
+                errors.extend(registry_result.errors)
+                action_status[action.action_id] = False
+                action_progress.append(
+                    ActionProgress(
+                        action_id=action.action_id,
+                        action_name=action.name,
+                        status="failed",
+                        message="; ".join(registry_result.errors),
+                    )
+                )
+                continue
+            
+            validated_action = replace(
+                action,
+                parameters=registry_result.validated_parameters,
+            )
+
+            safety_request = self.safety_request_builder.build(
+                validated_action
+            )
+            safety_result = self.safety_engine.evaluate(safety_request)
+            safety_results.append(safety_result)
+
+            decision = safety_result.decision.value
+
+            if decision == "confirm":
+                if self.confirmation_store is None:
+                    raise ValueError(
+                        "Confirmation Store is required for pending actions."
+                    )
+
+                if user is None or not user.is_authenticated:
+                    raise ValueError(
+                        "An authenticated user is required for confirmation."
+                    )
+
+                confirmation = PendingActionConfirmation(
+                    confirmation_id=token_urlsafe(32),
+                    action_name=action.name,
+                    parameters=registry_result.validated_parameters,
+                    reason=safety_result.reason,
+                )
+
+                self.confirmation_store.create_pending(
+                    user=user,
+                    confirmation=confirmation,
+                )
+                pending_confirmations.append(confirmation)
+                action_status[action.action_id] = False
+
+                action_progress.append(
+                    ActionProgress(
+                        action_id=action.action_id,
+                        action_name=action.name,
+                        status="awaiting_confirmation",
+                        message=safety_result.reason,
+                    )
+                )
+                for remaining_action in action_plan.actions[action_index + 1:]:
+                    action_status[remaining_action.action_id] = False
+                    action_progress.append(
+                        ActionProgress(
+                            action_id=remaining_action.action_id,
+                            action_name=remaining_action.name,
+                            status="skipped",
+                            message="Execution paused while awaiting user confirmation.",
+                        )
+                    )
+                break
+
+            if decision != "allow":
+                action_status[action.action_id] = False
+                action_progress.append(
+                    ActionProgress(
+                        action_id=action.action_id,
+                        action_name=action.name,
+                        status="denied",
+                        message=safety_result.reason,
+                    )
+                )
+                continue
+
+            android_request = AndroidActionRequest(
+                action_name=action.name,
+                parameters=registry_result.validated_parameters,
+            )
+
+            result = self.android_action_engine.execute(android_request)
+            action_results.append(result)
+            action_status[action.action_id] = result.success
+
+            if result.success and isinstance(result.data, dict):
+                action_outputs[action.action_id] = dict(result.data)
+
+            action_progress.append(
+                ActionProgress(
+                    action_id=action.action_id,
+                    action_name=action.name,
+                    status="success" if result.success else "failed",
+                    message=result.message,
+                )
+            )
+
+            if not result.success:
+                continue
+
+        if errors:
+            action_plan = replace(
+                action_plan,
+                errors=action_plan.errors + tuple(errors),
+            )
+
+        return BrainPipelineResult(
+            intent=intent,
+            context=context,
+            action_plan=action_plan,
+            safety_results=safety_results,
+            action_results=action_results,
+            validation_result=tuple(validation_results),
+            pending_confirmations=pending_confirmations,
+            action_progress=action_progress,
+        )
+
     def process(
         self,
         request: BrainRequest,
@@ -265,6 +586,14 @@ class NIRABrain:
         else:
             context = self.context_engine.build(
                 request,
+                person=person,
+                conversation=conversation,
+            )
+        if self._is_multi_action_request(request):
+            return self._process_multiple_actions(
+                request=request,
+                context=context,
+                user=user,
                 person=person,
                 conversation=conversation,
             )
@@ -350,7 +679,7 @@ class NIRABrain:
         registry_errors = []
         pending_confirmations = []
 
-        for action in action_plan.actions:
+        for action_index, action in enumerate(action_plan.actions):
             registry_result = self.action_registry.validate(
                 action.name,
                 action.parameters,

@@ -51,3 +51,46 @@ class IntentEngine:
         )
 
         return result.intent
+
+    def detect_multiple_with_validation(
+        self,
+        request: BrainRequest,
+        *,
+        context=None,
+    ) -> tuple[IntentValidationResult, ...]:
+        """
+        Detect and validate multiple intents independently.
+        """
+        if not isinstance(request, BrainRequest):
+            raise TypeError("request must be a BrainRequest.")
+
+        detect_multiple = getattr(
+            self.detector,
+            "detect_multiple",
+            None,
+        )
+
+        if not callable(detect_multiple):
+            raise TypeError(
+                "detector must implement detect_multiple."
+            )
+
+        intents = detect_multiple(
+            request,
+            context=context,
+        )
+
+        if not isinstance(intents, (list, tuple)):
+            raise TypeError(
+                "detector must return a list or tuple of Intents."
+            )
+
+        if not all(isinstance(intent, Intent) for intent in intents):
+            raise TypeError(
+                "detector must return only Intent instances."
+            )
+
+        return tuple(
+            self.validator.validate(intent)
+            for intent in intents
+        )

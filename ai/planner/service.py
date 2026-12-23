@@ -55,6 +55,54 @@ class ActionPlanner:
 
         return action_plan
 
+    def plan_multiple(
+        self,
+        intents: list[Intent],
+        *,
+        context=None,
+    ) -> ActionPlan:
+        """
+        Create an ordered action plan from multiple intents.
+        """
+
+        if not isinstance(intents, (list, tuple)):
+            raise TypeError(
+                "intents must be a list or tuple."
+            )
+
+        if not intents:
+            raise ValueError(
+                "At least one intent is required."
+            )
+
+        if not all(isinstance(intent, Intent) for intent in intents):
+            raise TypeError(
+                "intents must contain only Intent instances."
+            )
+
+        planner_method = getattr(
+            self.planner,
+            "plan",
+            None,
+        )
+
+        if not callable(planner_method):
+            raise TypeError(
+                "planner must implement plan."
+            )
+
+        action_plan = planner_method(
+            intents,
+            context=context,
+        )
+
+        if not isinstance(action_plan, ActionPlan):
+            raise TypeError(
+                "planner must return an ActionPlan."
+            )
+
+        return action_plan
+
 class IntentActionPlanner:
     """
     Converts supported NIRA intents into planned Android actions.
@@ -151,7 +199,6 @@ class IntentActionPlanner:
                 clarification_question=question,
                 errors=(message,),
             )
-
 
 class MultiStepActionPlanner:
     """

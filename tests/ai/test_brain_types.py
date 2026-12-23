@@ -1,10 +1,83 @@
 from django.test import SimpleTestCase
 
 from ai.brain.types import ( 
+    ActionProgress,
     BrainPipelineResult,
     BrainRequest,
     PendingActionConfirmation,
 )
+
+
+class ActionProgressTests(SimpleTestCase):
+
+    def test_creates_valid_action_progress(self):
+        progress = ActionProgress(
+            action_id="action_1",
+            action_name="open_app",
+            status="success",
+            message="WhatsApp opened successfully.",
+        )
+
+        self.assertEqual(progress.action_id, "action_1")
+        self.assertEqual(progress.action_name, "open_app")
+        self.assertEqual(progress.status, "success")
+        self.assertEqual(
+            progress.message,
+            "WhatsApp opened successfully.",
+        )
+
+    def test_accepts_all_valid_statuses(self):
+        statuses = (
+            "pending",
+            "running",
+            "success",
+            "failed",
+            "denied",
+            "awaiting_confirmation",
+            "skipped",
+        )
+
+        for status in statuses:
+            with self.subTest(status=status):
+                progress = ActionProgress(
+                    action_id="action_1",
+                    action_name="open_app",
+                    status=status,
+                )
+                self.assertEqual(progress.status, status)
+
+    def test_rejects_empty_action_id(self):
+        with self.assertRaises(ValueError):
+            ActionProgress(
+                action_id=" ",
+                action_name="open_app",
+                status="success",
+            )
+
+    def test_rejects_empty_action_name(self):
+        with self.assertRaises(ValueError):
+            ActionProgress(
+                action_id="action_1",
+                action_name=" ",
+                status="success",
+            )
+
+    def test_rejects_invalid_status(self):
+        with self.assertRaises(ValueError):
+            ActionProgress(
+                action_id="action_1",
+                action_name="open_app",
+                status="unknown",
+            )
+
+    def test_rejects_invalid_message(self):
+        with self.assertRaises(TypeError):
+            ActionProgress(
+                action_id="action_1",
+                action_name="open_app",
+                status="success",
+                message=123,
+            )
 
 class BrainRequestTests(SimpleTestCase):
 
@@ -104,7 +177,18 @@ class BrainPipelineResultTests(SimpleTestCase):
             action_results=[],
         )
 
-        self.assertEqual(result.pending_confirmations, [])    
+        self.assertEqual(result.pending_confirmations, []) 
+
+    def test_action_progress_defaults_to_empty_list(self):
+        result = BrainPipelineResult(
+            intent=object(),
+            context=object(),
+            action_plan=object(),
+            safety_results=[],
+            action_results=[],
+        )
+
+        self.assertEqual(result.action_progress, [])       
 
 class PendingActionConfirmationTests(SimpleTestCase):
 

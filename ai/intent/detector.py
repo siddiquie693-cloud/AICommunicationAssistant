@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 
 from ai.brain.types import BrainRequest
 from ai.intent.types import Intent
-
+import re
 
 class IntentDetector(ABC):
     """
@@ -231,6 +231,78 @@ class BasicIntentDetector(IntentDetector):
             name="unknown",
             parameters={},
         )
+
+    def detect_multiple(
+        self,
+        request: BrainRequest,
+        *,
+        context=None,
+    ) -> list[Intent]:
+        """
+        Detect one or two clearly separated actions.
+
+        Returns an empty list when any part of a multi-action
+        request is not recognized.
+        """
+        if not isinstance(request, BrainRequest):
+            raise TypeError("request must be a BrainRequest.")
+
+        text = request.text.strip()
+
+        if not text:
+            raise ValueError("request text must not be empty.")
+
+        normalized_text = text.lower()
+
+        command_text = self._remove_request_prefix(
+            text,
+            normalized_text,
+        ).strip()
+
+        # Preserve complete message content, including the word "and".
+        if command_text.lower().startswith(self.MESSAGE_PREFIXES):
+            intent = self.detect(request, context=context)
+
+            return [] if intent.name == "unknown" else [intent]
+
+        # Initially support two explicitly separated actions.
+        parts = re.split(
+            r"\s*,?\s+(?:then|and)\s+",
+            command_text,
+            maxsplit=1,
+            flags=re.IGNORECASE,
+        )
+
+        if len(parts) == 1:
+            intent = self.detect(request, context=context)
+
+            return [] if intent.name == "unknown" else [intent]
+
+        intents = []
+
+        for part in parts:
+            part = part.strip()
+
+            if not part:
+                return []
+
+            part_request = BrainRequest(
+                text=part,
+                source=request.source,
+                language=request.language,
+            )
+
+            intent = self.detect(
+                part_request,
+                context=context,
+            )
+
+            if intent.name == "unknown":
+                return []
+
+            intents.append(intent)
+
+        return intents
 
     @staticmethod
     def _remove_prefix(

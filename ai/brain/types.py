@@ -63,6 +63,39 @@ class PendingActionConfirmation:
         if not isinstance(self.reason, str):
             raise TypeError("reason must be a string.")
 
+@dataclass(frozen=True)
+class ActionProgress:
+    """
+    Represents the execution status of an individual planned action.
+    """
+
+    action_id: str
+    action_name: str
+    status: str
+    message: str = ""
+
+    VALID_STATUSES = {
+        "pending",
+        "running",
+        "success",
+        "failed",
+        "denied",
+        "awaiting_confirmation",
+        "skipped",
+    }
+
+    def __post_init__(self):
+        if not isinstance(self.action_id, str) or not self.action_id.strip():
+            raise ValueError("action_id must be a non-empty string.")
+
+        if not isinstance(self.action_name, str) or not self.action_name.strip():
+            raise ValueError("action_name must be a non-empty string.")
+
+        if self.status not in self.VALID_STATUSES:
+            raise ValueError("Invalid action status.")
+
+        if not isinstance(self.message, str):
+            raise TypeError("message must be a string.")
 
 @dataclass(frozen=True)
 class BrainPipelineResult:
@@ -77,5 +110,8 @@ class BrainPipelineResult:
     action_results: list[Any]
     validation_result: Any = None
     pending_confirmations: list[PendingActionConfirmation] = field(
+        default_factory=list
+    )
+    action_progress: list[ActionProgress] = field(
         default_factory=list
     )
