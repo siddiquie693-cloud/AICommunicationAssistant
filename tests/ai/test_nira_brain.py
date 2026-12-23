@@ -219,7 +219,7 @@ class NIRABrainTests(TestCase):
             android_action_engine=android_action_engine,
         )
 
-        brain.process(request)
+        result = brain.process(request)
 
         android_action_engine.execute.assert_called_once_with(
             AndroidActionRequest(
@@ -227,6 +227,13 @@ class NIRABrainTests(TestCase):
                 parameters={"app": "calculator"},
             )
         )
+        self.assertEqual(len(result.action_verifications), 1)
+
+        verification = result.action_verifications[0]
+
+        self.assertEqual(verification.action_id, "action_1")
+        self.assertEqual(verification.action_name, "open_app")
+        self.assertEqual(verification.status, "unverified")
 
     def test_nira_brain_integrates_basic_intent_detector(self):
         intent_detector = BasicIntentDetector()
@@ -3621,7 +3628,6 @@ class NIRABrainTests(TestCase):
                 ("action_2", "skipped"),
             ],
         )
-
 
     def test_nira_brain_stops_dependent_actions_when_first_action_requires_confirmation(self):
         ai_service = Mock()

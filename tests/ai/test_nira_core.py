@@ -11,6 +11,7 @@ from ai.core.exceptions import (
     NIRACoreProcessingError,
     NIRACoreValidationError,
 )
+from ai.android.types import AndroidActionResult
 
 class NIRACoreTests(SimpleTestCase):
 
@@ -278,7 +279,11 @@ class NIRACoreTests(SimpleTestCase):
         context = Mock()
         action_plan = Mock()
         safety_result = Mock()
-        action_result = Mock()
+        action_result = AndroidActionResult(
+            success=True,
+            action_name="open_app",
+            message="Application launch requested.",
+        )
 
         request = BrainRequest(
             text="Open calculator",

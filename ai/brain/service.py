@@ -727,6 +727,7 @@ class NIRABrain:
         action_results = []
         registry_errors = []
         pending_confirmations = []
+        action_verifications = []
 
         for action_index, action in enumerate(action_plan.actions):
             registry_result = self.action_registry.validate(
@@ -800,6 +801,12 @@ class NIRABrain:
 
             action_results.append(action_result)
 
+            verification = self.action_completion_verifier.verify(
+                action_id=action.action_id or f"action_{action_index + 1}",
+                result=action_result,
+            )
+            action_verifications.append(verification)
+
         if registry_errors:
             action_plan = replace(
                 action_plan,
@@ -814,4 +821,5 @@ class NIRABrain:
             action_results=action_results,
             validation_result=validation_result,
             pending_confirmations=pending_confirmations,
+            action_verifications=action_verifications,
         )
