@@ -108,6 +108,7 @@ INSTALLED_APPS = [
     "people",
     "confirmations",
     "navigation",
+    "actions",
 ]
 
 AUTH_USER_MODEL = "users.User"
