@@ -60,7 +60,7 @@ class AIConversationServiceTests(TestCase):
 
         self.assertEqual(
             assistant_message.content,
-            "Mock AI response: Use the following context to help answer the user.\n\n\n\nUser question:\nHello AI",
+            "Mock AI response: Hello AI",
         )
 
     def test_generate_response_saves_message(self):
@@ -331,7 +331,7 @@ class AIConversationServiceTests(TestCase):
         )
 
         mock_generate_response.assert_called_once_with(
-            "Use the following context to help answer the user.\n\n\n\nUser question:\nHello AI",
+            "Hello AI",
             system_prompt="Test system prompt",
             messages=[],
         )
@@ -368,7 +368,7 @@ class AIConversationServiceTests(TestCase):
         )
 
         mock_generate_response.assert_called_once_with(
-            "Use the following context to help answer the user.\n\n\n\nUser question:\nWhat can you do?",
+            "What can you do?",
             system_prompt=(
                 "You are a helpful AI communication assistant. "
                 "Answer clearly, accurately, and naturally. "

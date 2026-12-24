@@ -7,6 +7,7 @@ import base64
 from .services.voice_conversation_service import (
     VoiceConversationService,
 )
+import asyncio
 
 
 @database_sync_to_async
@@ -140,20 +141,27 @@ class ConversationConsumer(AsyncJsonWebsocketConsumer):
                 }
             )
 
-            try:
-                assistant_message = await generate_ai_response(
-                    self.conversation,
+            asyncio.create_task(
+                self.generate_and_broadcast_ai_response(
                     user_message,
+                    conversation_id,
                 )
-            except Exception:
-                await self.send_json(
-                    {
-                        "type": "error",
-                        "code": "ai_response_error",
-                        "message": "Unable to generate AI response.",
-                    }
-                )    
-                return 
+            )
+    
+    async def generate_and_broadcast_ai_response(
+        self,
+        user_message,
+        conversation_id,
+    ):
+        import logging
+
+        logger = logging.getLogger(__name__)
+
+        try:
+            assistant_message = await generate_ai_response(
+                self.conversation,
+                user_message,
+            )
 
             await self.channel_layer.group_send(
                 self.group_name,
@@ -165,8 +173,17 @@ class ConversationConsumer(AsyncJsonWebsocketConsumer):
                     "response": assistant_message.content,
                     "sender_type": assistant_message.sender_type,
                     "created_at": assistant_message.created_at.isoformat(),
-                }
+                },
             )
+
+        except Exception:
+            logger.exception("AI response failed")
+
+            await self.send_json({
+                "type": "error",
+                "code": "ai_response_error",
+                "message": "Unable to generate AI response.",
+            })
 
     async def receive_voice_message(
         self,

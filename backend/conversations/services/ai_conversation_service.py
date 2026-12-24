@@ -292,11 +292,14 @@ class AIConversationService:
             )    
 
         context_text = "\n\n".join(context_parts)
-        prompt = (
-            "Use the following context to help answer the user.\n\n"
-            f"{context_text}\n\n"
-            f"User question:\n{user_message.content}"
-        )    
+        if context_text:
+            prompt = (
+                "Use the following context to help answer the user.\n\n"
+                f"{context_text}\n\n"
+                f"User question:\n{user_message.content}"
+            ) 
+        else:
+            prompt = user_message.content       
 
         response_text = self.ai_service.generate_response(
             prompt,
