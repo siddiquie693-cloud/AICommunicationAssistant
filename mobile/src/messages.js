@@ -121,7 +121,7 @@ async function performStreamRequest(
     if (
       error.name === 'TypeError' ||
       message.includes('network request failed') ||
-      message.include('failed to fetch') ||
+      message.includes('failed to fetch') ||
       message.includes('network error')
     ) {
       const networkError = new Error(
