@@ -93,3 +93,30 @@ class DeviceAction(models.Model):
                 name="action_device_status_idx",
             ),
         ]
+
+class DevicePollChallenge(models.Model):
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="device_poll_challenges",
+    )
+    device = models.ForeignKey(
+        "users.RegisteredDevice",
+        on_delete=models.CASCADE,
+        related_name="poll_challenges",
+    )
+    challenge = models.CharField(max_length=128, unique=True)
+    expires_at = models.DateTimeField()
+    used = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def is_expired(self):
+        return timezone.now() >= self.expires_at
+
+    class Meta:
+        ordering = ["-created_at"]

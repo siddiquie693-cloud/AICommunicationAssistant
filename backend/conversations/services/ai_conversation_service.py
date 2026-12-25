@@ -23,6 +23,8 @@ from knowledge.services.vector_store.mock import MockVectorStore
 from knowledge.services.profile_context import (
     NIRAPersonalProfileContextService,
 )
+from ai.brain.service import NIRABrain
+from ai.brain.types import BrainRequest
 
 class AIConversationService:
     """

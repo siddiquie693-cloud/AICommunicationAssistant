@@ -6,6 +6,7 @@ from confirmations.models import PendingConfirmation
 
 from django.db import transaction
 from django.utils import timezone
+from secrets import token_urlsafe
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
@@ -13,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from users.models import RegisteredDevice
 from .models import DeviceAction
-
+from .models import DevicePollChallenge
 
 class DeviceActionSecurityService:
     CHALLENGE_EXPIRY = timedelta(minutes=2)
@@ -253,3 +254,66 @@ class DeviceActionSecurityService:
             raise ValueError("Action has expired.")
 
         return action
+
+    POLL_CHALLENGE_EXPIRY = timedelta(minutes=2)
+
+    def create_poll_challenge(self, user, device_id):
+        device = self.verify_device_ownership(user, device_id)
+
+        challenge = token_urlsafe(32)
+
+        poll_challenge = DevicePollChallenge.objects.create(
+            user=user,
+            device=device,
+            challenge=challenge,
+            expires_at=timezone.now() + self.POLL_CHALLENGE_EXPIRY,
+        )
+
+        return poll_challenge
+
+
+    def verify_poll_challenge(
+        self,
+        user,
+        device_id,
+        challenge_id,
+        signature,
+    ):
+        device = self.verify_device_ownership(
+            user=user, 
+            device_id=device_id,
+        )
+
+        with transaction.atomic():
+            try:
+                poll_challenge = (
+                    DevicePollChallenge.objects
+                    .select_for_update()
+                    .get(
+                        id=challenge_id,
+                        user=user,
+                        device=device,
+                    )
+                )
+            except DevicePollChallenge.DoesNotExist:
+                raise PermissionError("Polling challenge not found.")
+
+            if poll_challenge.used:
+                raise PermissionError("Polling challenge already used.")
+
+            if poll_challenge.is_expired():
+                raise PermissionError("Polling challenge expired.")
+
+            valid = self.verify_signature(
+                device=device,
+                challenge=poll_challenge.challenge,
+                signature_b64=signature,
+            )
+
+            if not valid:
+                raise PermissionError("Invalid device polling signature.")
+
+            poll_challenge.used = True
+            poll_challenge.save(update_fields=["used"])
+
+        return device

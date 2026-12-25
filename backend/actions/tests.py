@@ -13,6 +13,8 @@ from .models import DeviceAction
 from .services import DeviceActionSecurityService
 
 from confirmations.models import PendingConfirmation
+from .execution_service import DeviceActionExecutionService
+
 
 User = get_user_model()
 
@@ -319,3 +321,169 @@ class DeviceActionSecurityServiceTests(TestCase):
             confirmation.status,
             PendingConfirmation.Status.APPROVED,
         )
+
+class DeviceActionExecutionServiceTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="execution_test_user",
+            email="execution_test@example.com",
+            password="test-password",
+        )
+
+        self.private_key = ec.generate_private_key(ec.SECP256R1())
+
+        public_key_der = self.private_key.public_key().public_bytes(
+            encoding=serialization.Encoding.DER,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+
+        self.device = RegisteredDevice.objects.create(
+            user=self.user,
+            device_id="nira-execution-device",
+            public_key=base64.b64encode(public_key_der).decode("ascii"),
+            is_active=True,
+        )
+
+        self.service = DeviceActionExecutionService()
+
+        self.action = DeviceAction.objects.create(
+            user=self.user,
+            device=self.device,
+            action_name="open_app",
+            parameters={"package_name": "com.android.chrome"},
+            status=DeviceAction.Status.AUTHORIZED,
+            expires_at=timezone.now() + timedelta(minutes=5),
+        )
+
+    def sign(self, payload):
+        signature = self.private_key.sign(
+            payload.encode("utf-8"),
+            ec.ECDSA(hashes.SHA256()),
+        )
+        return base64.b64encode(signature).decode("ascii")
+
+    def start_signature(self):
+        payload = self.service.build_start_payload(
+            self.device.device_id,
+            self.action.id,
+        )
+        return self.sign(payload)
+
+    def test_registered_device_can_fetch_authorized_actions(self):
+        actions = self.service.get_authorized_actions(
+            self.user,
+            self.device.device_id,
+        )
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0].id, self.action.id)
+
+    def test_action_can_move_to_executing(self):
+        action = self.service.start_execution(
+            self.user,
+            self.device.device_id,
+            self.action.id,
+            self.start_signature(),
+        )
+        self.assertEqual(action.status, DeviceAction.Status.EXECUTING)
+        self.assertIsNotNone(action.started_at)
+
+    def test_action_can_complete_successfully(self):
+        self.service.start_execution(
+            self.user,
+            self.device.device_id,
+            self.action.id,
+            self.start_signature(),
+        )
+
+        result = {"launched": True}
+        error_message = ""
+        payload = self.service.build_complete_payload(
+            self.device.device_id,
+            self.action.id,
+            True,
+            result,
+            error_message,
+        )
+
+        action = self.service.complete_execution(
+            self.user,
+            self.device.device_id,
+            self.action.id,
+            success=True,
+            result=result,
+            error_message=error_message,
+            signature=self.sign(payload),
+        )
+
+        self.assertEqual(action.status, DeviceAction.Status.SUCCEEDED)
+        self.assertEqual(action.result, result)
+
+    def test_action_can_complete_with_failure(self):
+        self.service.start_execution(
+            self.user,
+            self.device.device_id,
+            self.action.id,
+            self.start_signature(),
+        )
+
+        error_message = "Application not installed."
+        payload = self.service.build_complete_payload(
+            self.device.device_id,
+            self.action.id,
+            False,
+            {},
+            error_message,
+        )
+
+        action = self.service.complete_execution(
+            self.user,
+            self.device.device_id,
+            self.action.id,
+            success=False,
+            error_message=error_message,
+            signature=self.sign(payload),
+        )
+
+        self.assertEqual(action.status, DeviceAction.Status.FAILED)
+        self.assertEqual(action.error_message, error_message)
+
+    def test_unauthorized_user_cannot_start_execution(self):
+        other_user = User.objects.create_user(
+            username="execution_other_user",
+            password="test-password",
+        )
+
+        with self.assertRaises(PermissionError):
+            self.service.start_execution(
+                other_user,
+                self.device.device_id,
+                self.action.id,
+                self.start_signature(),
+            )
+
+    def test_execution_cannot_be_replayed(self):
+        signature = self.start_signature()
+
+        self.service.start_execution(
+            self.user,
+            self.device.device_id,
+            self.action.id,
+            signature,
+        )
+
+        with self.assertRaises(ValueError):
+            self.service.start_execution(
+                self.user,
+                self.device.device_id,
+                self.action.id,
+                signature,
+            )
+
+    def test_invalid_start_signature_is_rejected(self):
+        with self.assertRaises(PermissionError):
+            self.service.start_execution(
+                self.user,
+                self.device.device_id,
+                self.action.id,
+                self.sign("tampered-payload"),
+            )
