@@ -258,7 +258,10 @@ class DeviceActionSecurityService:
     POLL_CHALLENGE_EXPIRY = timedelta(minutes=2)
 
     def create_poll_challenge(self, user, device_id):
-        device = self.verify_device_ownership(user, device_id)
+        device = DeviceActionSecurityService.verify_device_ownership(
+            user=user,
+            device_id=device_id,
+        )
 
         challenge = token_urlsafe(32)
 
